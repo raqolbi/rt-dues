@@ -69,6 +69,8 @@
   .rumah small { font-size: 13px; }
   .rumah:hover { border-color: var(--tinta); }
   .rumah.lunas { background: var(--lunas); border-color: var(--lunas); color: #fff; }
+  .rumah.kosong { background: transparent; border-style: dashed; color: var(--redup); cursor: default; }
+  .rumah.kosong:hover { border-color: var(--garis); }
   .rumah[aria-pressed=true] { background: var(--pilih); border-color: var(--tinta); }
 
   .formulir { background: var(--putih); border-top: 4px solid var(--lunas); padding: 18px 20px; }
@@ -82,6 +84,9 @@
   .cara input { width: 18px; height: 18px; accent-color: var(--lunas); }
   .galat { color: var(--salah); font-weight: 600; margin-top: 10px; }
   .galat:empty { display: none; }
+  .kabar { background: #fff3c4; border: 1px solid #d9bd55; border-radius: 4px; padding: 8px 12px; margin-top: 10px; white-space: pre-line; }
+  .kabar:empty { display: none; }
+  #bayarDipilih { white-space: pre-line; overflow-wrap: anywhere; }
 
   table { width: 100%; border-collapse: collapse; background: var(--putih); margin-top: 24px; }
   th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--garis); overflow-wrap: anywhere; }
@@ -91,6 +96,11 @@
   #teksLaporan { width: 100%; max-width: 720px; height: 210px; padding: 16px; background: var(--putih); border: 1px solid var(--garis); border-radius: 4px; resize: vertical; display: block; margin: 12px 0 14px; }
   .bagian { max-width: 720px; margin-bottom: 36px; }
   .bagian > * + * { margin-top: 12px; }
+  .barisKosong { padding: 12px 0; border-top: 1px solid var(--garis); }
+  .barisKosong .baris { margin-top: 6px; }
+  .hasilTes { margin-top: 10px; }
+  .hasilTes td { vertical-align: top; white-space: pre-line; }
+  .hasilTes tr.gagal { color: var(--salah); font-weight: 600; }
   .ingat { background: #fff3c4; border-bottom: 1px solid #d9bd55; }
   .ingat .lebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-top: 8px; padding-bottom: 8px; }
   #pesan { position: fixed; left: 50%; top: 8px; z-index: 1; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--tinta); color: #fff; padding: 12px 20px; border-radius: 4px; }
@@ -123,6 +133,13 @@
   <div class="lebar">
     <span id="ingatTeks"></span>
     <button type="button" class="tombol kecil" data-cadangkan>Simpan cadangan</button>
+  </div>
+</div>
+
+<div class="ingat" id="ingatTes" role="alert" hidden>
+  <div class="lebar">
+    <span>Hitungan aplikasi ini tidak cocok dengan contoh. Jangan mencatat dulu.</span>
+    <button type="button" class="tombol kecil" data-tes>Lihat yang tidak cocok</button>
   </div>
 </div>
 
@@ -159,7 +176,9 @@
     <form novalidate class="formulir" id="formBayar">
       <h2 id="bayarJudul"></h2>
       <p id="bayarDipilih"></p>
+      <p class="kabar" id="bayarKabar" role="status"></p>
       <div class="baris">
+        <label class="isian"><span>Untuk berapa bulan</span><select id="bayarLama"></select></label>
         <label class="isian"><span>Tanggal uang diterima</span><input type="date" id="bayarTanggal"></label>
         <fieldset><legend>Cara membayar</legend>
           <div class="cara">
@@ -208,6 +227,19 @@
         <button type="button" class="tombol" data-pulihkan>Pulihkan dari cadangan</button>
       </div>
     </div>
+    <div class="bagian">
+      <h2>Rumah kosong</h2>
+      <p>Rumah kosong tidak ditagih dan tidak masuk daftar yang belum membayar, sampai ditempati lagi.</p>
+      <div id="kosongDaftar"></div>
+      <form novalidate id="formKosong">
+        <div class="baris">
+          <label class="isian"><span>Rumah</span><select id="kosongRumah"></select></label>
+          <label class="isian"><span>Kosong mulai bulan</span><select id="kosongDari"></select></label>
+          <button class="tombol">Tandai kosong</button>
+        </div>
+        <p class="galat" role="alert" id="kosongGalat"></p>
+      </form>
+    </div>
     <form novalidate class="bagian" id="formAtur">
       <h2>Pengaturan</h2>
       <div class="baris">
@@ -219,6 +251,12 @@
       <p class="galat" role="alert" id="aturGalat"></p>
       <button class="tombol">Simpan pengaturan</button>
     </form>
+    <div class="bagian" id="bagianTes">
+      <h2>Tes hitungan</h2>
+      <p>Aplikasi menghitung ulang contoh-contoh yang jawabannya sudah pasti. Tes ini memakai catatan karangan, jadi catatan asli tidak disentuh.</p>
+      <button type="button" class="tombol" data-tes>Jalankan tes</button>
+      <div id="tesHasil" role="status"></div>
+    </div>
   </section>
 </main>
 
@@ -259,6 +297,9 @@ function geser(bulan, n) {
   return Math.floor(i / 12) + "-" + dua(i % 12 + 1);
 }
 const namaBulan = b => NAMA_BULAN[Number(b.slice(5)) - 1] + " " + b.slice(0, 4);
+/* "Desember 2026, Januari, Februari 2027": tahun ditulis sekali di bulan terakhirnya. */
+const ejaDeret = bulan => bulan.map((b, i) =>
+  bulan[i + 1] && bulan[i + 1].slice(0, 4) === b.slice(0, 4) ? NAMA_BULAN[Number(b.slice(5)) - 1] : namaBulan(b)).join(", ");
 const ejaTanggal = t => Number(t.slice(8)) + " " + namaBulan(bulanDari(t));
 const ejaSingkat = t => Number(t.slice(8)) + " " + NAMA_BULAN[Number(t.slice(5, 7)) - 1].slice(0, 3);
 function ejaHari(t) {
@@ -298,7 +339,52 @@ function sisaKas(d, sampaiBulan) {
   const jumlah = daftar => daftar.filter(ikut).reduce((s, x) => s + x.jumlah, 0);
   return d.kasAwal + jumlah(Object.values(d.bayar)) - jumlah(d.keluar);
 }
-const belumBayar = (d, bulan) => RUMAH.filter(r => !d.bayar[r + "|" + bulan]);
+/* d.kosong berisi { rumah, dari, sampai }. sampai = bulan terakhir yang kosong, null kalau masih kosong. */
+const kosongPada = (d, rumah, bulan) =>
+  d.kosong.some(k => k.rumah === rumah && k.dari <= bulan && (k.sampai === null || bulan <= k.sampai));
+const ditagih = (d, bulan) => RUMAH.filter(r => d.bayar[r + "|" + bulan] || !kosongPada(d, r, bulan));
+const belumBayar = (d, bulan) => ditagih(d, bulan).filter(r => !d.bayar[r + "|" + bulan]);
+
+/* Uang selalu mengisi bulan yang paling lama belum dibayar, lalu maju. Bulan yang sudah dibayar dilewati.
+   Tidak pernah menyeberangi masa kosong, karena penghuninya bisa berbeda.
+   Bulan sebelum d.mulai hanya bisa dicatat satu per satu, karena tunggakannya ada di buku tulis. */
+function rencanaBayar(d, rumah, bulan, lama) {
+  const isi = [], dilewati = [];
+  if (bulan < d.mulai) return { rumah, isi: [bulan], dilewati, galat: "" };
+  let b = bulan;
+  while (b > d.mulai && !kosongPada(d, rumah, geser(b, -1))) b = geser(b, -1);
+  for (; isi.length < lama; b = geser(b, 1)) {
+    if (kosongPada(d, rumah, b)) {
+      return { rumah, isi, dilewati, galat: rumah + " kosong mulai " + namaBulan(b) + ", jadi paling banyak bisa membayar " + isi.length + " bulan." };
+    }
+    if (!d.bayar[rumah + "|" + b]) isi.push(b);
+    else if (isi.length) dilewati.push(b);
+  }
+  return { rumah, isi, dilewati: dilewati.filter(x => x < isi.at(-1)), galat: "" };
+}
+/* grup menandai bulan-bulan yang dibayar dengan satu kali terima uang, supaya dihapusnya juga bersama. */
+function catatBayar(d, rencana, tanggal, cara) {
+  for (const { rumah, isi } of rencana) {
+    const grup = isi.length > 1 ? { grup: rumah + "|" + isi[0] + "|" + Date.now().toString(36) } : {};
+    for (const b of isi) d.bayar[rumah + "|" + b] = { tanggal, cara, jumlah: d.iuran, ...grup };
+  }
+}
+function satuPembayaran(d, kunci) {
+  const { grup } = d.bayar[kunci];
+  return grup ? Object.keys(d.bayar).filter(k => d.bayar[k].grup === grup).sort() : [kunci];
+}
+/* Menghasilkan alasan penolakan, atau "" kalau berhasil. */
+function tandaiKosong(d, rumah, dari) {
+  const punya = d.kosong.filter(k => k.rumah === rumah);
+  if (punya.some(k => k.sampai === null || k.sampai >= dari)) return rumah + " sudah ditandai kosong di bulan itu atau sesudahnya. Lihat daftar di atas.";
+  const lunas = Object.keys(d.bayar).filter(k => k.startsWith(rumah + "|")).map(k => k.split("|")[1]).filter(b => b >= dari).sort();
+  if (lunas.length) {
+    return rumah + " sudah membayar iuran " + ejaDeret(lunas) + ". Uangnya tetap di kas, jadi pilih kosong mulai " +
+      namaBulan(geser(lunas.at(-1), 1)) + ". Kalau catatan pembayarannya yang salah, hapus dulu di layar Iuran.";
+  }
+  d.kosong.push({ rumah, dari, sampai: null });
+  return "";
+}
 const keluarBulan = (d, bulan) => d.keluar.filter(k => bulanDari(k.tanggal) === bulan)
   .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
 
@@ -310,7 +396,7 @@ function buatLaporan(d, bulan) {
   const ini = masuk.filter(p => p.bulan === bulan);
   const lain = masuk.filter(p => p.bulan !== bulan);
   const lebihAwal = semua.filter(p => p.bulan === bulan && bulanDari(p.tanggal) < bulan);
-  const ketMasuk = [ini.length + " dari " + RUMAH.length + " rumah"];
+  const ketMasuk = [ini.length + " dari " + ditagih(d, bulan).length + " rumah"];
   if (lebihAwal.length) ketMasuk.push(lebihAwal.length + " rumah sudah membayar lebih awal");
   if (lain.length) ketMasuk.push("iuran bulan lain " + rapi(total(lain)));
 
@@ -330,6 +416,79 @@ function buatLaporan(d, bulan) {
   ].join("\n");
 }
 
+/* ---------- Tes ----------
+   Contoh dari CLAUDE.md. Dijalankan setiap aplikasi dibuka, dengan catatan karangan di memori dan
+   fungsi hitungan yang sama dengan yang dipakai layar. Angka "seharusnya" sudah disetujui Bu Ratna:
+   kalau tidak cocok, perbaiki hitungannya, bukan angkanya. */
+const catatanBaru = (mulai, kasAwal) =>
+  ({ aplikasi: "iuran-rt", versi: 1, mulai, kasAwal, iuran: 50000, bayar: {}, keluar: [], kosong: [], berubah: 0, cadangan: null });
+const terima = (d, rumah, bulan, lama, tanggal) => {
+  const rencana = rumah.map(r => rencanaBayar(d, r, bulan, lama));
+  catatBayar(d, rencana, tanggal, "tunai");
+  return rencana;
+};
+function catatanDesember() {
+  const d = catatanBaru("2026-12", 1250000);
+  terima(d, RUMAH.filter(r => !["A3", "B7", "C2", "D10"].includes(r)), "2026-12", 1, "2026-12-10");
+  d.keluar.push({ id: "1", tanggal: "2026-12-15", untuk: "Sampah", jumlah: 800000 },
+    { id: "2", tanggal: "2026-12-16", untuk: "Lampu jalan", jumlah: 150000 });
+  return d;
+}
+const LAPORAN_DESEMBER = `Kas RT Desember 2026
+Masuk: Rp1.800.000 (36 dari 40 rumah)
+Keluar: Rp950.000 (sampah 800.000, lampu jalan 150.000)
+Sisa kas: Rp2.100.000
+Terima kasih, Bapak dan Ibu.`;
+const barisMasuk = (d, bulan) => buatLaporan(d, bulan).split("\n")[1];
+const CONTOH = [
+  ["Contoh Desember: 36 dari 40 rumah membayar", () => {
+    const d = catatanDesember();
+    return [
+      ["Sisa kas akhir Desember", rupiah(sisaKas(d, "2026-12")), "Rp2.100.000"],
+      ["Belum membayar, hanya di layar", belumBayar(d, "2026-12").join(", "), "A3, B7, C2, D10"],
+      ["Laporan WhatsApp, tanpa nomor rumah", buatLaporan(d, "2026-12"), LAPORAN_DESEMBER]
+    ];
+  }],
+  ["Contoh Januari: C7 dan D4 kosong, A5 membayar tiga bulan", () => {
+    const d = catatanBaru("2027-01", 2100000);
+    for (const r of ["C7", "D4"]) tandaiKosong(d, r, "2027-01");
+    const lain = RUMAH.filter(r => !["A5", "C7", "D4"].includes(r));
+    const [a5] = terima(d, ["A5"], "2027-01", 3, "2027-01-10");
+    terima(d, lain, "2027-01", 1, "2027-01-10");
+    const belumJanuari = belumBayar(d, "2027-01").length;
+    terima(d, lain, "2027-02", 1, "2027-02-10");
+    return [
+      ["Rp150.000 dari A5 untuk bulan", ejaDeret(a5.isi), "Januari, Februari, Maret 2027"],
+      ["Yang belum membayar Januari", belumJanuari + " rumah", "0 rumah"],
+      ["Laporan Januari", barisMasuk(d, "2027-01"), "Masuk: Rp2.000.000 (38 dari 38 rumah, iuran bulan lain 100.000)"],
+      ["Sisa kas akhir Januari", rupiah(sisaKas(d, "2027-01")), "Rp4.100.000"],
+      ["Laporan Februari", barisMasuk(d, "2027-02"), "Masuk: Rp1.850.000 (37 dari 38 rumah, 1 rumah sudah membayar lebih awal)"],
+      ["Sisa kas akhir Februari", rupiah(sisaKas(d, "2027-02")), "Rp5.950.000"]
+    ];
+  }],
+  ["Contoh A3: belum membayar Desember, lalu memberi uang di bulan Januari", () => {
+    const d = catatanDesember(), sedikit = catatanDesember();
+    for (const r of ["C7", "D4"]) tandaiKosong(d, r, "2027-01");
+    const [a3] = terima(d, ["A3"], "2027-01", 3, "2027-01-10");
+    const [satu] = terima(sedikit, ["A3"], "2027-01", 1, "2027-01-10");
+    return [
+      ["Kalau memberi Rp150.000, untuk bulan", ejaDeret(a3.isi), "Desember 2026, Januari, Februari 2027"],
+      ["Kalau memberi Rp50.000, untuk bulan", ejaDeret(satu.isi), "Desember 2026"],
+      ["Masih belum membayar Desember", belumBayar(d, "2026-12").join(", "), "B7, C2, D10"],
+      ["Sisa kas akhir Januari, dengan Rp150.000", rupiah(sisaKas(d, "2027-01")), "Rp2.250.000"],
+      ["Laporan Desember tidak berubah", buatLaporan(d, "2026-12"), LAPORAN_DESEMBER]
+    ];
+  }]
+];
+function jalankanTes() {
+  return CONTOH.map(([nama, hitung]) => {
+    let baris;
+    try { baris = hitung(); }
+    catch (e) { baris = [["Tes berhenti di tengah jalan", String(e), "selesai"]]; }
+    return { nama, baris: baris.map(([apa, hasil, seharusnya]) => ({ apa, hasil, seharusnya, cocok: hasil === seharusnya })) };
+  });
+}
+
 /* ---------- Penyimpanan ---------- */
 const tanggalSah = t => {
   if (typeof t !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(t)) return false;
@@ -346,10 +505,14 @@ function periksa(d) {
     Object.entries(d.bayar).every(([k, v]) => {
       const [r, b, lebih] = k.split("|");
       return RUMAH.includes(r) && bulanSah(b) && lebih === undefined && objek(v) &&
-        tanggalSah(v.tanggal) && uangSah(v.jumlah) && ["tunai", "transfer"].includes(v.cara);
+        tanggalSah(v.tanggal) && uangSah(v.jumlah) && ["tunai", "transfer"].includes(v.cara) &&
+        (v.grup === undefined || typeof v.grup === "string");
     }) &&
+    (d.kosong === undefined || Array.isArray(d.kosong) && d.kosong.every(k => objek(k) && RUMAH.includes(k.rumah) &&
+      bulanSah(k.dari) && (k.sampai === null || bulanSah(k.sampai) && k.sampai >= k.dari))) &&
     d.keluar.every(k => objek(k) && typeof k.id === "string" && tanggalSah(k.tanggal) && uangSah(k.jumlah) && typeof k.untuk === "string");
   if (!sah) throw new Error("isi catatan tidak lengkap");
+  d.kosong ||= []; // catatan dan cadangan yang dibuat sebelum ada rumah kosong
   return d;
 }
 let data = null;
@@ -448,12 +611,14 @@ function gambar() {
 
   if (bulanKas < data.mulai) bulanKas = data.mulai;
   if (bulanKas > bulanKini) bulanKas = bulanKini;
-  gambarBulan("iuran", deretBulan(geser(data.mulai, -12), geser(bulanKini, 12)), bulanIuran);
+  const terjauh = Object.keys(data.bayar).map(k => k.split("|")[1]).concat(geser(bulanKini, 12)).sort().at(-1);
+  gambarBulan("iuran", deretBulan(geser(data.mulai, -12), terjauh), bulanIuran);
   gambarBulan("keluar", deretBulan(data.mulai, bulanKini), bulanKas);
   gambarBulan("laporan", deretBulan(data.mulai, bulanKini), bulanKas);
 
   gambarIuran();
   gambarKeluar();
+  gambarKosong(bulanKini);
   $("teksLaporan").value = buatLaporan(data, bulanKas);
   $("laporanCatatan").textContent = bulanKas === bulanKini && !hariPenghabisan(today)
     ? "Bulan " + namaBulan(bulanKas) + " belum selesai. Laporan ini berisi catatan sampai hari ini."
@@ -465,7 +630,7 @@ function gambarBulan(nama, bulan, nilai) {
   const w = document.querySelector("[data-pilih-bulan=" + nama + "]");
   if (!w.firstChild) {
     const pindah = b => {
-      if (nama === "iuran") { bulanIuran = b; dipilih.clear(); $("bayarGalat").textContent = ""; } else bulanKas = b;
+      if (nama === "iuran") { bulanIuran = b; dipilih.clear(); $("bayarLama").value = "1"; $("bayarGalat").textContent = ""; } else bulanKas = b;
       gambar();
     };
     const mundur = unsur("button", "Sebelumnya", { type: "button", class: "tombol" });
@@ -491,9 +656,9 @@ function gambarIuran() {
     $("belumDaftar").textContent = "Siapa yang belum membayar bulan ini ada di buku tulis. Di sini cukup catat tunggakan yang baru dibayar.";
   } else if (belum.length) {
     $("belumJudul").textContent = belum.length + " rumah belum membayar iuran " + nama;
-    $("belumDaftar").textContent = belum.length === RUMAH.length ? "Belum ada pembayaran yang dicatat untuk bulan ini." : belum.join(", ");
+    $("belumDaftar").textContent = belum.length === ditagih(data, bulanIuran).length ? "Belum ada pembayaran yang dicatat untuk bulan ini." : belum.join(", ");
   } else {
-    $("belumJudul").textContent = "Semua rumah sudah membayar iuran " + nama;
+    $("belumJudul").textContent = (RUMAH.some(r => kosongPada(data, r, bulanIuran)) ? "Semua rumah yang ditagih" : "Semua rumah") + " sudah membayar iuran " + nama;
     $("belumDaftar").textContent = "";
   }
 
@@ -502,10 +667,11 @@ function gambarIuran() {
     const baris = unsur("div", undefined, { class: "blok", role: "group", "aria-label": "Blok " + bl });
     for (const n of NOMOR) {
       const r = bl + n, p = data.bayar[r + "|" + bulanIuran];
-      const t = unsur("button", undefined, { type: "button", class: "rumah" + (p ? " lunas" : ""), "data-rumah": r });
+      const kosong = !p && kosongPada(data, r, bulanIuran);
+      const t = unsur("button", undefined, { type: "button", class: "rumah" + (p ? " lunas" : kosong ? " kosong" : ""), "data-rumah": r });
       const pilih = dipilih.has(r);
-      if (!p) t.setAttribute("aria-pressed", pilih);
-      t.append(unsur("b", r), unsur("small", p ? ejaSingkat(p.tanggal) + ", " + p.cara : pilih ? "dipilih" : "belum"));
+      if (kosong) t.disabled = true; else if (!p) t.setAttribute("aria-pressed", pilih);
+      t.append(unsur("b", r), unsur("small", p ? ejaSingkat(p.tanggal) + ", " + p.cara : kosong ? "kosong" : pilih ? "dipilih" : "belum"));
       baris.append(t);
     }
     return baris;
@@ -514,12 +680,35 @@ function gambarIuran() {
   gambarFormBayar();
 }
 
+const rencanaDipilih = () => RUMAH.filter(r => dipilih.has(r)).map(r => rencanaBayar(data, r, bulanIuran, Number($("bayarLama").value)));
+/* Rumah yang membayar untuk bulan-bulan yang sama ditulis dalam satu baris. */
+function perBulanSama(rencana) {
+  const hasil = new Map();
+  for (const { rumah, isi } of rencana) {
+    const bulan = ejaDeret(isi), g = hasil.get(bulan) || { bulan, rumah: [], jumlah: 0 };
+    g.rumah.push(rumah);
+    g.jumlah += isi.length * data.iuran;
+    hasil.set(bulan, g);
+  }
+  return [...hasil.values()];
+}
 function gambarFormBayar() {
-  $("bayarJudul").textContent = "Catat pembayaran iuran " + namaBulan(bulanIuran);
-  const daftar = RUMAH.filter(r => dipilih.has(r));
-  $("bayarDipilih").textContent = daftar.length
-    ? daftar.join(", ") + " (" + daftar.length + " rumah, " + rupiah(daftar.length * data.iuran) + ")"
-    : "Belum ada rumah yang dipilih.";
+  $("bayarJudul").textContent = bulanIuran < data.mulai ? "Catat pembayaran iuran " + namaBulan(bulanIuran) : "Catat pembayaran iuran";
+  $("bayarLama").disabled = bulanIuran < data.mulai;
+  const rencana = rencanaDipilih(), jadi = rencana.filter(x => !x.galat), kelompok = perBulanSama(jadi);
+  const baris = kelompok.map(g => g.rumah.join(", ") + ": " + g.bulan + ", " + (g.rumah.length > 1 ? g.rumah.length + " rumah, " : "") + rupiah(g.jumlah));
+  if (kelompok.length > 1) baris.push("Jumlah semuanya: " + rupiah(kelompok.reduce((s, g) => s + g.jumlah, 0)));
+  $("bayarDipilih").textContent = rencana.length ? baris.join("\n") : "Belum ada rumah yang dipilih.";
+  $("bayarKabar").textContent = rencana.flatMap(x => {
+    if (x.galat) return [x.galat];
+    const kabar = [];
+    if (x.isi[0] < bulanIuran) {
+      kabar.push(x.rumah + " belum membayar " + namaBulan(x.isi[0]) + ", jadi uangnya dihitung mulai dari bulan itu." +
+        (x.isi.includes(bulanIuran) ? "" : " " + namaBulan(bulanIuran) + " tetap belum dibayar."));
+    }
+    if (x.dilewati.length) kabar.push(x.rumah + " sudah membayar " + ejaDeret(x.dilewati) + ", jadi bulan itu dilewati.");
+    return kabar;
+  }).join("\n");
   const t = $("bayarTanggal").value;
   $("bayarEja").textContent = !t ? "" : ejaHari(t) + (bulanDari(t) < data.mulai
     ? ". Uang ini tidak menambah kas lagi, karena sudah termasuk di sisa kas akhir " + namaBulan(geser(data.mulai, -1)) + "."
@@ -559,6 +748,63 @@ function gambarKeluar() {
   $("keluarDaftar").replaceChildren(tabel);
 }
 
+const isiPilihanKosong = (select, teks, pilihan) =>
+  select.replaceChildren(unsur("option", teks, { value: "" }), ...pilihan.map(([nilai, isi]) => unsur("option", isi, { value: nilai })));
+function gambarKosong(bulanKini) {
+  const nama = b => [b, namaBulan(b)];
+  const daftar = data.kosong.slice().sort((a, b) => RUMAH.indexOf(a.rumah) - RUMAH.indexOf(b.rumah) || a.dari.localeCompare(b.dari));
+  const sama = k => x => x.rumah === k.rumah && x.dari === k.dari;
+  $("kosongDaftar").replaceChildren(...daftar.map(k => {
+    const kotak = unsur("div", undefined, { class: "barisKosong" }), aksi = unsur("div", undefined, { class: "baris" });
+    const masa = k.sampai === null ? "kosong mulai " + namaBulan(k.dari)
+      : k.sampai === k.dari ? "kosong " + namaBulan(k.dari) : "kosong " + namaBulan(k.dari) + " sampai " + namaBulan(k.sampai);
+    kotak.append(unsur("h3", k.rumah + ", " + masa), aksi);
+    if (k.sampai === null) {
+      const label = unsur("label", undefined, { class: "isian" }), pilih = unsur("select");
+      isiPilihanKosong(pilih, "Pilih bulan", deretBulan(geser(k.dari, 1), geser([bulanKini, k.dari].sort()[1], 12)).map(nama));
+      label.append(unsur("span", "Ditagih lagi mulai bulan"), pilih);
+      const simpan = unsur("button", "Sudah ditempati", { type: "button", class: "tombol", "aria-label": k.rumah + " sudah ditempati" });
+      simpan.onclick = () => {
+        const mulai = pilih.value;
+        if (!mulai) { pesan("Pilih dulu mulai bulan apa " + k.rumah + " ditagih lagi."); pilih.focus(); return; }
+        if (ubah(d => { for (const x of d.kosong.filter(sama(k))) x.sampai = geser(mulai, -1); })) pesan(k.rumah + " ditagih lagi mulai " + namaBulan(mulai) + ".");
+      };
+      aksi.append(label, simpan);
+    }
+    const hapus = unsur("button", "Hapus tanda ini", { type: "button", class: "tombol hapus", "aria-label": "Hapus tanda kosong " + k.rumah });
+    hapus.onclick = async () => {
+      if (!await tanya("Hapus tanda kosong " + k.rumah + "?", k.rumah + ", " + masa + ".\nPakai ini hanya kalau tandanya salah. Bulan-bulan itu akan ditagih lagi.", "Hapus", "Batal", true)) return;
+      if (ubah(d => { d.kosong = d.kosong.filter(x => !sama(k)(x)); })) pesan("Tanda kosong " + k.rumah + " dihapus.");
+    };
+    aksi.append(hapus);
+    return kotak;
+  }));
+  const rumah = $("kosongRumah").value, dari = $("kosongDari").value;
+  isiPilihanKosong($("kosongRumah"), "Pilih rumah", RUMAH.filter(r => !data.kosong.some(k => k.rumah === r && k.sampai === null)).map(r => [r, r]));
+  isiPilihanKosong($("kosongDari"), "Pilih bulan", deretBulan(data.mulai, geser(bulanKini, 12)).map(nama));
+  $("kosongRumah").value = rumah;
+  $("kosongDari").value = dari;
+  for (const s of [$("kosongRumah"), $("kosongDari")]) if (s.selectedIndex < 0) s.value = "";
+}
+
+function gambarTes(hasil) {
+  const semua = hasil.flatMap(h => h.baris), gagal = semua.filter(b => !b.cocok).length;
+  $("tesHasil").replaceChildren(
+    unsur("h3", gagal ? gagal + " dari " + semua.length + " pemeriksaan TIDAK COCOK. Jangan mencatat dulu, minta diperbaiki."
+      : "Semua cocok: " + hasil.length + " contoh, " + semua.length + " pemeriksaan.", { class: gagal ? "minus" : "", style: "margin-top:12px" }),
+    ...hasil.map(h => {
+      const tabel = unsur("table", undefined, { class: "hasilTes" }), kepala = unsur("tr");
+      kepala.append(unsur("th", "Diperiksa"), unsur("th", "Hasil"));
+      tabel.append(unsur("caption", h.nama, { style: "text-align:left;font-weight:600;padding:8px 0" }), kepala, ...h.baris.map(b => {
+        const tr = unsur("tr", undefined, { class: b.cocok ? "" : "gagal" });
+        tr.append(unsur("td", b.apa), unsur("td", b.cocok ? b.hasil + "\nCocok" : "TIDAK COCOK\nHasil: " + b.hasil + "\nSeharusnya: " + b.seharusnya));
+        return tr;
+      }));
+      return tabel;
+    }));
+  $("ingatTes").hidden = !gagal;
+}
+
 function gambarCadangan(today) {
   const c = data.cadangan;
   $("cadanganTerakhir").textContent = c
@@ -590,12 +836,16 @@ $("denah").onclick = async e => {
     gambarIuran();
     return;
   }
-  const hapus = await tanya("Rumah " + r + ", iuran " + namaBulan(bulan),
-    rupiah(p.jumlah) + ", diterima " + ejaTanggal(p.tanggal) + ", " + p.cara + ".\nKalau salah, hapus catatan ini lalu catat lagi.",
+  const bersama = satuPembayaran(data, kunci), bulannya = ejaDeret(bersama.map(k => k.split("|")[1]));
+  const hapus = await tanya("Rumah " + r + ", iuran " + bulannya,
+    rupiah(bersama.reduce((s, k) => s + data.bayar[k].jumlah, 0)) + ", diterima " + ejaTanggal(p.tanggal) + ", " + p.cara + ".\n" +
+    (bersama.length > 1 ? "Uangnya satu kali terima, jadi " + bersama.length + " bulan itu dihapus bersama. " : "") + "Kalau salah, hapus catatan ini lalu catat lagi.",
     "Hapus catatan ini", "Tutup", true);
-  if (hapus && ubah(d => { delete d.bayar[kunci]; })) pesan("Pembayaran " + r + " untuk " + namaBulan(bulan) + " dihapus.");
+  if (hapus && ubah(d => { for (const k of bersama) delete d.bayar[k]; })) pesan("Pembayaran " + r + " untuk " + bulannya + " dihapus.");
 };
 
+$("bayarLama").replaceChildren(...deretBulan("2000-01", "2000-12").map((_, i) => unsur("option", i + 1 + " bulan", { value: i + 1 })));
+$("bayarLama").onchange = () => { $("bayarGalat").textContent = ""; gambarFormBayar(); };
 $("bayarTanggal").oninput = gambarFormBayar;
 $("keluarTanggal").oninput = gambarEjaKeluar;
 
@@ -606,19 +856,25 @@ $("formBayar").onsubmit = e => {
   const salah = !dipilih.size ? "Klik dulu rumah yang membayar."
     : !tanggalSah(tanggal) ? "Isi tanggal uang diterima dengan lengkap."
     : tanggal > hariIni() ? "Tanggalnya belum terjadi. Periksa tanggal uang diterima."
-    : !cara ? "Pilih tunai atau transfer." : "";
+    : !cara ? "Pilih tunai atau transfer."
+    : rencanaDipilih().map(x => x.galat).filter(Boolean).join(" ");
   $("bayarGalat").textContent = salah;
   if (salah) return;
-  const bulan = bulanIuran, daftar = RUMAH.filter(r => dipilih.has(r));
-  let baru = [];
-  const berhasil = ubah(d => {
-    baru = daftar.filter(r => !d.bayar[r + "|" + bulan]);
-    for (const r of baru) d.bayar[r + "|" + bulan] = { tanggal, cara, jumlah: d.iuran };
-  });
-  if (!berhasil) return;
+  /* Yang disimpan harus persis yang tertulis di layar, walaupun catatan berubah di jendela lain. */
+  const terlihat = JSON.stringify(rencanaDipilih());
+  muat();
+  if (!data) { gambar(); return; }
+  const rencana = rencanaDipilih();
+  if (JSON.stringify(rencana) !== terlihat) {
+    gambar();
+    $("bayarGalat").textContent = "Belum disimpan, karena catatan baru saja berubah di jendela lain. Periksa lagi, lalu simpan.";
+    return;
+  }
+  if (!ubah(d => catatBayar(d, rencana, tanggal, cara))) return;
   dipilih.clear();
+  $("bayarLama").value = "1";
   gambarIuran();
-  pesan("Tersimpan: " + (baru.length > 5 ? baru.length + " rumah" : baru.join(", ")) + " membayar iuran " + namaBulan(bulan) + ".");
+  pesan("Tersimpan: " + perBulanSama(rencana).map(g => (g.rumah.length > 5 ? g.rumah.length + " rumah" : g.rumah.join(", ")) + " membayar iuran " + g.bulan).join("; ") + ".");
 };
 
 /* Orang sering menulis 150 untuk maksud 150.000, jadi jumlah di bawah Rp1.000 ditanyakan dulu. */
@@ -692,12 +948,27 @@ $("formMulai").onsubmit = async e => {
   if (!await jumlahBenar("Sisa kas awal", kasAwal)) return;
   muat();
   if (!data && !rusak) {
-    const baru = { aplikasi: "iuran-rt", versi: 1, mulai: $("mulaiBulan").value, kasAwal, iuran: 50000, bayar: {}, keluar: [], berubah: 0, cadangan: null };
+    const baru = catatanBaru($("mulaiBulan").value, kasAwal);
     if (!tulis(baru)) return;
     data = baru;
   }
   bulanIuran = bulanKas = data.mulai;
   gambar();
+};
+
+$("formKosong").onsubmit = e => {
+  e.preventDefault();
+  const rumah = $("kosongRumah").value, dari = $("kosongDari").value;
+  let salah = !rumah ? "Pilih rumah yang kosong." : !dari ? "Pilih mulai bulan apa rumahnya kosong." : "";
+  if (!salah) {
+    muat();
+    if (!data) { gambar(); return; }
+    salah = tandaiKosong(data, rumah, dari);
+  }
+  $("kosongGalat").textContent = salah;
+  if (salah || !ubah(d => { tandaiKosong(d, rumah, dari); })) return;
+  $("kosongRumah").value = "";
+  pesan(rumah + " kosong mulai " + namaBulan(dari) + ", jadi tidak ditagih.");
 };
 
 function isiFormAtur() {
@@ -745,7 +1016,7 @@ $("fileCadangan").onchange = async () => {
   try { baru = periksa(JSON.parse(await file.text())); }
   catch { pesan("File itu bukan cadangan Iuran RT, atau isinya rusak. Catatan sekarang tidak berubah.", true); return; }
   muat();
-  const ringkas = d => Object.keys(d.bayar).length + " pembayaran, " + d.keluar.length + " pengeluaran, sisa kas " + rupiah(sisaKas(d, bulanDari(hariIni())));
+  const ringkas = d => Object.keys(d.bayar).length + " pembayaran, " + d.keluar.length + " pengeluaran, " + d.kosong.filter(k => k.sampai === null).length + " rumah kosong, sisa kas " + rupiah(sisaKas(d, bulanDari(hariIni())));
   const isi = "Isi cadangan: " + ringkas(baru) + "." + (data ? "\nCatatan sekarang: " + ringkas(data) + ".\nCatatan sekarang akan diganti seluruhnya oleh isi cadangan." : "");
   if (!await tanya("Pulihkan dari cadangan ini?", isi, "Pulihkan", "Batal", !!data)) return;
   if (rusak) { try { localStorage.setItem(KUNCI + "-rusak", localStorage.getItem(KUNCI)); } catch { /* pemulihan tetap dilanjutkan */ } }
@@ -759,6 +1030,11 @@ $("fileCadangan").onchange = async () => {
 document.addEventListener("click", e => {
   if (e.target.closest("[data-cadangkan]")) cadangkan();
   if (e.target.closest("[data-pulihkan]")) $("fileCadangan").click();
+  if (e.target.closest("[data-tes]")) {
+    if (data) { layar = "atur"; isiFormAtur(); gambar(); }
+    gambarTes(jalankanTes());
+    $("bagianTes").scrollIntoView();
+  }
 });
 
 window.addEventListener("storage", e => { if (e.key === KUNCI || e.key === null) { muat(); gambar(); } });
@@ -769,6 +1045,7 @@ isiPilihan($("mulaiBulan"), deretBulan(geser(kini, -24), kini), kini);
 $("mulaiLabelKas").textContent = labelKas(kini);
 muat();
 gambar();
+$("ingatTes").hidden = jalankanTes().every(h => h.baris.every(b => b.cocok));
 </script>
 </body>
 </html>
