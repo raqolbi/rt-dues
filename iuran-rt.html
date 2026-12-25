@@ -88,7 +88,7 @@
   .uang { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   tfoot td { font-weight: 600; border-bottom: 0; }
 
-  #teksLaporan { width: 100%; max-width: 640px; height: 440px; padding: 16px; background: var(--putih); border: 1px solid var(--garis); border-radius: 4px; resize: vertical; display: block; margin: 12px 0 14px; }
+  #teksLaporan { width: 100%; max-width: 720px; height: 210px; padding: 16px; background: var(--putih); border: 1px solid var(--garis); border-radius: 4px; resize: vertical; display: block; margin: 12px 0 14px; }
   .bagian { max-width: 720px; margin-bottom: 36px; }
   .bagian > * + * { margin-top: 12px; }
   .ingat { background: #fff3c4; border-bottom: 1px solid #d9bd55; }
@@ -295,37 +295,32 @@ const belumBayar = (d, bulan) => RUMAH.filter(r => !d.bayar[r + "|" + bulan]);
 const keluarBulan = (d, bulan) => d.keluar.filter(k => bulanDari(k.tanggal) === bulan)
   .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
 
-function buatLaporan(d, bulan, today) {
+/* Laporan ini untuk grup, jadi rumah yang belum membayar atau menunggak tidak disebut. */
+function buatLaporan(d, bulan) {
   const total = daftar => daftar.reduce((s, x) => s + x.jumlah, 0);
-  const berjalan = bulan === bulanDari(today) && !hariPenghabisan(today);
   const semua = daftarBayar(d);
   const masuk = semua.filter(p => bulanDari(p.tanggal) === bulan);
+  const ini = masuk.filter(p => p.bulan === bulan);
+  const lain = masuk.filter(p => p.bulan !== bulan);
+  const lebihAwal = semua.filter(p => p.bulan === bulan && bulanDari(p.tanggal) < bulan);
+  const ketMasuk = [ini.length + " dari " + RUMAH.length + " rumah"];
+  if (lebihAwal.length) ketMasuk.push(lebihAwal.length + " rumah sudah membayar lebih awal");
+  if (lain.length) ketMasuk.push("iuran bulan lain " + rapi(total(lain)));
+
   const keluar = keluarBulan(d, bulan);
-  const belum = belumBayar(d, bulan);
-  const b = [];
-  b.push("*Laporan kas RT " + namaBulan(bulan) + "*", "");
-  b.push("Sisa kas akhir " + namaBulan(geser(bulan, -1)) + ": " + rupiah(sisaKas(d, geser(bulan, -1))), "");
-  b.push("*Uang masuk*");
-  for (const m of [...new Set(masuk.map(p => p.bulan))].sort()) {
-    const ini = masuk.filter(p => p.bulan === m);
-    const siapa = m === bulan ? ini.length + " rumah" : ini.map(p => p.rumah).join(", ");
-    b.push("Iuran " + namaBulan(m) + " (" + siapa + "): " + rupiah(total(ini)));
+  const perJenis = new Map();
+  for (const k of keluar) {
+    const nama = k.untuk.replace(/^\p{Lu}(?!\p{Lu})/u, h => h.toLowerCase());
+    perJenis.set(nama, (perJenis.get(nama) || 0) + k.jumlah);
   }
-  b.push("Jumlah masuk: " + rupiah(total(masuk)), "");
-  b.push("*Uang keluar*");
-  for (const k of keluar) b.push(k.untuk + ": " + rupiah(k.jumlah));
-  if (!keluar.length) b.push("Tidak ada pengeluaran.");
-  else b.push("Jumlah keluar: " + rupiah(total(keluar)));
-  b.push("");
-  b.push("*Sisa kas " + (berjalan ? "sampai " + ejaTanggal(today) : "akhir " + namaBulan(bulan)) + ": " + rupiah(sisaKas(d, bulan)) + "*", "");
-  if (belum.length) b.push("*Belum membayar iuran " + namaBulan(bulan) + " (" + belum.length + " rumah)*", belum.join(", "));
-  else b.push("Semua rumah sudah membayar iuran " + namaBulan(bulan) + ".");
-  const bulanLain = semua.filter(p => p.bulan === bulan && bulanDari(p.tanggal) !== bulan);
-  if (bulanLain.length) {
-    b.push("", "Iuran " + namaBulan(bulan) + " yang dibayar di bulan lain: " +
-      bulanLain.map(p => p.rumah + " (" + ejaTanggal(p.tanggal) + ")").join(", "));
-  }
-  return b.join("\n");
+  const ketKeluar = [...perJenis].map(([nama, jumlah]) => nama + " " + rapi(jumlah)).join(", ");
+  return [
+    "Kas RT " + namaBulan(bulan),
+    "Masuk: " + rupiah(total(masuk)) + " (" + ketMasuk.join(", ") + ")",
+    "Keluar: " + rupiah(total(keluar)) + (ketKeluar ? " (" + ketKeluar + ")" : ""),
+    "Sisa kas: " + rupiah(sisaKas(d, bulan)),
+    "Terima kasih, Bapak dan Ibu."
+  ].join("\n");
 }
 
 /* ---------- Penyimpanan ---------- */
@@ -452,7 +447,7 @@ function gambar() {
 
   gambarIuran();
   gambarKeluar();
-  $("teksLaporan").value = buatLaporan(data, bulanKas, today);
+  $("teksLaporan").value = buatLaporan(data, bulanKas);
   $("laporanCatatan").textContent = bulanKas === bulanKini && !hariPenghabisan(today)
     ? "Bulan " + namaBulan(bulanKas) + " belum selesai. Laporan ini berisi catatan sampai hari ini."
     : "";
