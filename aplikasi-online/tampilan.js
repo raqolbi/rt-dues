@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const COBA = location.protocol === "file:";
 
 let simpan = null;
-let keadaan = { tahap: "memuat", peran: "", email: "", isi: null, versi: 0, waktu: null, tersambung: true, akses: [], pesan: "" };
+let keadaan = { tahap: "memuat", peran: "", email: "", isi: null, versi: 0, waktu: null, tersambung: true, akses: [], bendahara: [], pesan: "" };
 let data = null;      // catatan lengkap, hanya untuk bendahara dan ketua RT
 let ringkasan = null; // untuk layar Kas ketua RT dan sekretaris
 let rusak = "";
@@ -18,12 +18,12 @@ function terimaKeadaan(baru) {
   if (baru.tahap === "siap" && keadaan.tahap === "siap" && baru.peran === keadaan.peran && baru.versi < keadaan.versi) {
     baru = { ...baru, isi: keadaan.isi, versi: keadaan.versi, waktu: keadaan.waktu };
   }
-  const gantiPeran = baru.peran !== keadaan.peran;
+  const gantiPeran = baru.peran !== keadaan.peran, gantiAkun = keadaan.email !== "" && baru.email !== keadaan.email;
   keadaan = { pesan: "", ...baru };
   if (gantiPeran) {
     dipilih.clear();
     /* Sisa tampilan peran sebelumnya tidak boleh tertinggal di halaman, juga yang tersembunyi. */
-    for (const id of ["denah", "belumDaftar", "belumJudul", "keluarDaftar", "ringkasanIsi", "ringkasanKeluar", "kosongDaftar", "aksesDaftar", "bayarDipilih", "bayarKabar", "kas"]) $(id).replaceChildren();
+    for (const id of ["denah", "belumDaftar", "belumJudul", "keluarDaftar", "ringkasanIsi", "ringkasanKeluar", "kosongDaftar", "aksesDaftar", "bayarDipilih", "bayarKabar", "kas", "saranUntuk", "dialogJudul", "dialogIsi", "pesan", "ingatBendaharaTeks"]) $(id).replaceChildren();
     $("teksLaporan").value = "";
     layar = bendahara() ? "iuran" : "ringkasan";
     bulanIuran = bulanKas = bulanDari(hariIni());
@@ -31,6 +31,8 @@ function terimaKeadaan(baru) {
   }
   bacaIsi();
   gambar();
+  /* Sesudah keluar atau berganti akun, halamannya dibuka dari awal, supaya tidak ada sisa di perangkat yang dipakai bergantian. */
+  if (gantiAkun) location.reload();
 }
 function bacaIsi() {
   data = ringkasan = null;
@@ -147,7 +149,7 @@ function gambar() {
   for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== "layar-" + tampil;
   $("kasKepala").hidden = !ada;
   $("menu").hidden = !ada || keadaan.peran === "sekretaris";
-  $("ingat").hidden = true;
+  $("ingat").hidden = $("ingatBendahara").hidden = true;
   $("keFormBayar").hidden = true;
   gambarSiapa(siap);
   $("ditolakEmail").textContent = keadaan.email;
@@ -256,7 +258,16 @@ function gambarRingkasan() {
 
 function gambarAkses() {
   $("aksesCoba").hidden = !COBA;
-  $("aksesDaftar").replaceChildren(...["ketua", "sekretaris"].flatMap(peran => {
+  const lebih = keadaan.bendahara.length > 1;
+  $("ingatBendahara").hidden = !lebih;
+  $("ingatBendaharaTeks").textContent = lebih ? "Ada " + keadaan.bendahara.length + " akun bendahara: " + keadaan.bendahara.join(", ") +
+    ". Seharusnya hanya satu. Semuanya bisa melihat dan mengubah catatan. Lihat LANGKAH-ONLINE.md, bagian F, \"Kalau ada lebih dari satu bendahara\"." : "";
+  const barisBendahara = keadaan.bendahara.map(email => {
+    const kotak = unsur("div", undefined, { class: "barisKosong" });
+    kotak.append(unsur("p", PERAN.bendahara + ": " + email + (email === keadaan.email ? " (akun yang sedang dipakai)" : ""), { class: lebih && email !== keadaan.email ? "minus" : "" }));
+    return kotak;
+  });
+  $("aksesDaftar").replaceChildren(...barisBendahara, ...["ketua", "sekretaris"].flatMap(peran => {
     const daftar = keadaan.akses.filter(a => a.peran === peran);
     if (!daftar.length) {
       const kotak = unsur("div", undefined, { class: "barisKosong" });
@@ -311,12 +322,12 @@ function gambarIuran() {
     $("belumJudul").textContent = belum.length + " rumah belum membayar iuran " + nama;
     $("belumDaftar").textContent = belum.length === ditagih(data, bulanIuran).length ? "Belum ada pembayaran yang dicatat untuk bulan ini." : belum.join(", ");
   } else {
-    $("belumJudul").textContent = (RUMAH.some(r => kosongPada(data, r, bulanIuran)) ? "Semua rumah yang ditagih" : "Semua rumah") + " sudah membayar iuran " + nama;
+    $("belumJudul").textContent = (rumahDari(data).some(r => kosongPada(data, r, bulanIuran)) ? "Semua rumah yang ditagih" : "Semua rumah") + " sudah membayar iuran " + nama;
     $("belumDaftar").textContent = "";
   }
 
   const fokus = document.activeElement && document.activeElement.dataset.rumah;
-  $("denah").replaceChildren(...BLOK.map(bl => {
+  $("denah").replaceChildren(...blokDari(data).map(bl => {
     const baris = unsur("div", undefined, { class: "blok", role: "group", "aria-label": "Blok " + bl });
     for (const n of NOMOR) {
       const r = bl + n, p = data.bayar[r + "|" + bulanIuran];
@@ -338,7 +349,7 @@ function gambarIuran() {
   gambarFormBayar();
 }
 
-const rencanaDipilih = () => RUMAH.filter(r => dipilih.has(r)).map(r => rencanaBayar(data, r, bulanIuran, Number($("bayarLama").value)));
+const rencanaDipilih = () => rumahDari(data).filter(r => dipilih.has(r)).map(r => rencanaBayar(data, r, bulanIuran, Number($("bayarLama").value)));
 /* Rumah yang membayar untuk bulan-bulan yang sama ditulis dalam satu baris. */
 function perBulanSama(rencana) {
   const hasil = new Map();
@@ -421,7 +432,7 @@ const isiPilihanKosong = (select, teks, pilihan) =>
   select.replaceChildren(unsur("option", teks, { value: "" }), ...pilihan.map(([nilai, isi]) => unsur("option", isi, { value: nilai })));
 function gambarKosong(bulanKini) {
   const nama = b => [b, namaBulan(b)];
-  const daftar = data.kosong.slice().sort((a, b) => RUMAH.indexOf(a.rumah) - RUMAH.indexOf(b.rumah) || a.dari.localeCompare(b.dari));
+  const daftar = data.kosong.slice().sort((a, b) => rumahDari(data).indexOf(a.rumah) - rumahDari(data).indexOf(b.rumah) || a.dari.localeCompare(b.dari));
   const sama = k => x => x.rumah === k.rumah && x.dari === k.dari;
   $("kosongDaftar").replaceChildren(...daftar.map(k => {
     const kotak = unsur("div", undefined, { class: "barisKosong" }), aksi = unsur("div", undefined, { class: "baris" });
@@ -453,7 +464,7 @@ function gambarKosong(bulanKini) {
     return kotak;
   }));
   const rumah = $("kosongRumah").value, dari = $("kosongDari").value;
-  isiPilihanKosong($("kosongRumah"), "Pilih rumah", RUMAH.filter(r => !data.kosong.some(k => k.rumah === r && k.sampai === null)).map(r => [r, r]));
+  isiPilihanKosong($("kosongRumah"), "Pilih rumah", rumahDari(data).filter(r => !data.kosong.some(k => k.rumah === r && k.sampai === null)).map(r => [r, r]));
   isiPilihanKosong($("kosongDari"), "Pilih bulan", deretBulan(data.mulai, geser(bulanKini, 12)).map(nama));
   $("kosongRumah").value = rumah;
   $("kosongDari").value = dari;
@@ -585,7 +596,7 @@ $("formBayar").onsubmit = async e => {
   /* Yang disimpan harus persis yang tertulis di layar, walaupun catatan berubah dari perangkat lain.
      Ini juga yang mencegah satu pembayaran tercatat dua kali kalau simpanan pertama ternyata sudah masuk. */
   const pilihan = [...dipilih], bulan = bulanIuran, lama = Number($("bayarLama").value);
-  const susun = d => RUMAH.filter(r => pilihan.includes(r)).map(r => rencanaBayar(d, r, bulan, lama));
+  const susun = d => rumahDari(d).filter(r => pilihan.includes(r)).map(r => rencanaBayar(d, r, bulan, lama));
   const lengkap = (d, rencana) => JSON.stringify(rencana.map(x => [x, x.isi.map(b => iuranBulan(d, b))]));
   const rencana = susun(data), terlihat = lengkap(data, rencana), kabar = perBulanSama(rencana);
   const gagal = await ubah(d => {
@@ -627,6 +638,9 @@ $("formKeluar").onsubmit = async e => {
   $("keluarGalat").textContent = salah;
   if (salah) return;
   if (!await jumlahBenar(untuk, jumlah)) return;
+  if (mungkinNomorRumah(untuk, data.contoh) && !await tanya("Ini yang akan dibaca orang lain",
+    "Di layar sekretaris dan laporan WhatsApp tertulis:\n" + tanpaNomorRumah(untuk, data.contoh) +
+    "\n\nKalau di situ masih terlihat nama atau nomor rumah, pilih Ubah dulu. Di catatan Ibu tetap tertulis \"" + untuk + "\".", "Ya, simpan", "Ubah dulu")) return;
   const kas = sisaKas(data, bulanDari(hariIni()));
   if (jumlah > kas && !await tanya("Lebih besar dari sisa kas",
     untuk + " " + rupiah(jumlah) + ", padahal sisa kas " + rupiah(kas) + ". Apakah jumlahnya sudah benar?", "Ya, simpan", "Periksa lagi")) return;
@@ -786,7 +800,7 @@ $("fileCadangan").onchange = async () => {
   let baru;
   try { baru = periksa(JSON.parse(await file.text())); }
   catch { pesan("File itu bukan cadangan Iuran RT, atau isinya rusak. Catatan sekarang tidak berubah.", true); return; }
-  if (baru.coba && !COBA) { pesan("File itu dari versi coba, bukan catatan asli. Catatan sekarang tidak berubah.", true); return; }
+  if ((baru.coba || baru.contoh) && !COBA) { pesan("File itu dari versi coba, bukan catatan asli. Catatan sekarang tidak berubah.", true); return; }
   delete baru.coba;
   const lama = data, terlihat = keadaan.isi;
   const ringkasSebaris = d => Object.keys(d.bayar).length + " pembayaran, " + d.keluar.length + " pengeluaran, " + d.kosong.filter(k => k.sampai === null).length + " rumah kosong, sisa kas " + rupiah(sisaKas(d, bulanDari(hariIni())));
@@ -813,6 +827,7 @@ $("formAkses").onsubmit = async e => {
   const salah = !peran ? "Pilih dulu: ketua RT atau sekretaris."
     : !/^[^\s@\/]+@[^\s@\/]+\.[a-z]{2,}$/.test(email) ? "Tulis alamat emailnya dengan lengkap, misalnya nama@gmail.com."
     : email === keadaan.email ? "Itu akun bendahara sendiri."
+    : keadaan.bendahara.includes(email) ? "Alamat itu terdaftar sebagai bendahara. Lihat LANGKAH-ONLINE.md, bagian F."
     : lain ? "Alamat itu sudah terdaftar sebagai " + PERAN[lain.peran] + ". Cabut dulu aksesnya." : "";
   $("aksesGalat").textContent = salah;
   if (salah) return;

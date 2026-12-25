@@ -22,7 +22,7 @@ function bukaCoba(beritahu) {
     beritahu({
       tahap: "siap", peran, email: "", versi: s.versi, waktu: s.waktu, tersambung: !putus,
       isi: peran === "sekretaris" ? s.ringkasan : s.catatan,
-      akses: peran === "bendahara" ? s.akses : []
+      akses: peran === "bendahara" ? s.akses : [], bendahara: peran === "bendahara" ? ["kas.contoh@gmail.com"] : []
     });
   }
   function isiContoh() {

@@ -38,6 +38,7 @@
 - Di layar dan di filenya harus ada peringatan: hanya untuk ketua RT, jangan dikirim ke grup.
 
 ## Contoh Desember
+- Di aplikasi online, contoh memakai blok P, Q, R, S sebagai ganti A, B, C, D. Angkanya sama.
 - Sisa kas akhir November 1.250.000. Iuran 50.000 per rumah, ada 40 rumah.
 - 36 rumah membayar, jadi masuk 1.800.000.
 - Keluar: sampah 800.000 dan lampu jalan 150.000.

@@ -9,7 +9,7 @@
 function bukaOnline(firebase, app, beritahu, { batasWaktu = 20000 } = {}) {
   const auth = app.auth(), db = app.firestore();
   const catatan = db.doc("catatan/utama"), ringkasan = db.doc("ringkasan/utama"), akses = db.collection("akses");
-  const KOSONG = { tahap: "memuat", peran: "", email: "", isi: null, versi: 0, waktu: null, tersambung: true, akses: [], pesan: "" };
+  const KOSONG = { tahap: "memuat", peran: "", email: "", isi: null, versi: 0, waktu: null, tersambung: true, akses: [], bendahara: [], pesan: "" };
   let keadaan = KOSONG;
   let berhentiAkses = [], berhentiData = [], peranDibuka = null;
 
@@ -20,7 +20,7 @@ function bukaOnline(firebase, app, beritahu, { batasWaktu = 20000 } = {}) {
   function tutupData() { hentikan(berhentiData); peranDibuka = null; }
   function galatData(e) {
     tutupData();
-    kabari({ tahap: "galat", isi: null, akses: [], pesan: "Catatan tidak bisa dibuka (" + e.code + "). Muat ulang halaman ini." });
+    kabari({ tahap: "galat", isi: null, akses: [], bendahara: [], pesan: "Catatan tidak bisa dibuka (" + e.code + "). Muat ulang halaman ini." });
   }
   function bukaData(peran) {
     peranDibuka = peran;
@@ -32,7 +32,8 @@ function bukaOnline(firebase, app, beritahu, { batasWaktu = 20000 } = {}) {
     }, galatData));
     if (peran === "bendahara") {
       berhentiData.push(akses.onSnapshot(snap => {
-        kabari({ akses: snap.docs.map(x => ({ email: x.id, peran: x.data().peran })).filter(a => a.peran !== "bendahara") });
+        const semua = snap.docs.map(x => ({ email: x.id, peran: x.data().peran }));
+        kabari({ akses: semua.filter(a => a.peran !== "bendahara"), bendahara: semua.filter(a => a.peran === "bendahara").map(a => a.email) });
       }, galatData));
     }
   }

@@ -4,7 +4,11 @@
 
 const BLOK = ["A", "B", "C", "D"];
 const NOMOR = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const RUMAH = BLOK.flatMap(b => NOMOR.map(n => b + n));
+/* File ini bisa dibaca siapa saja di internet, jadi contoh dan tesnya memakai blok yang tidak ada di RT ini. */
+const BLOK_CONTOH = ["P", "Q", "R", "S"];
+const [RUMAH, RUMAH_CONTOH] = [BLOK, BLOK_CONTOH].map(blok => blok.flatMap(b => NOMOR.map(n => b + n)));
+const blokDari = d => d.contoh ? BLOK_CONTOH : BLOK;
+const rumahDari = d => d.contoh ? RUMAH_CONTOH : RUMAH;
 const NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const NAMA_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
@@ -59,7 +63,7 @@ const UANG_TIDAK_JELAS = "Jumlah uangnya tidak terbaca. Tulis lengkap dengan ang
 const daftarBayar = d => Object.entries(d.bayar).map(([k, v]) => {
   const [rumah, bulan] = k.split("|");
   return { rumah, bulan, ...v };
-}).sort((a, b) => RUMAH.indexOf(a.rumah) - RUMAH.indexOf(b.rumah));
+}).sort((a, b) => rumahDari(d).indexOf(a.rumah) - rumahDari(d).indexOf(b.rumah));
 function sisaKas(d, sampaiBulan) {
   const ikut = x => bulanDari(x.tanggal) >= d.mulai && bulanDari(x.tanggal) <= sampaiBulan;
   const jumlah = daftar => daftar.filter(ikut).reduce((s, x) => s + x.jumlah, 0);
@@ -68,7 +72,7 @@ function sisaKas(d, sampaiBulan) {
 /* d.kosong berisi { rumah, dari, sampai }. sampai = bulan terakhir yang kosong, null kalau masih kosong. */
 const kosongPada = (d, rumah, bulan) =>
   d.kosong.some(k => k.rumah === rumah && k.dari <= bulan && (k.sampai === null || bulan <= k.sampai));
-const ditagih = (d, bulan) => RUMAH.filter(r => d.bayar[r + "|" + bulan] || !kosongPada(d, r, bulan));
+const ditagih = (d, bulan) => rumahDari(d).filter(r => d.bayar[r + "|" + bulan] || !kosongPada(d, r, bulan));
 const belumBayar = (d, bulan) => ditagih(d, bulan).filter(r => !d.bayar[r + "|" + bulan]);
 
 /* Uang selalu mengisi bulan yang paling lama belum dibayar, lalu maju. Bulan yang sudah dibayar dilewati.
@@ -126,7 +130,8 @@ function tandaiKosong(d, rumah, dari) {
 const keluarBulan = (d, bulan) => d.keluar.filter(k => bulanDari(k.tanggal) === bulan)
   .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
 
-/* Laporan ini untuk grup, jadi rumah yang belum membayar atau menunggak tidak disebut. */
+/* Laporan ini untuk grup, jadi rumah yang belum membayar atau menunggak tidak disebut,
+   dan nomor rumah di keterangan pengeluaran ditutup. */
 function buatLaporan(d, bulan) {
   const total = daftar => daftar.reduce((s, x) => s + x.jumlah, 0);
   const semua = daftarBayar(d);
@@ -141,7 +146,7 @@ function buatLaporan(d, bulan) {
   const keluar = keluarBulan(d, bulan);
   const perJenis = new Map();
   for (const k of keluar) {
-    const nama = k.untuk.replace(/^\p{Lu}(?!\p{Lu})/u, h => h.toLowerCase());
+    const nama = tanpaNomorRumah(k.untuk, d.contoh).replace(/^\p{Lu}(?!\p{Lu})/u, h => h.toLowerCase());
     perJenis.set(nama, (perJenis.get(nama) || 0) + k.jumlah);
   }
   const ketKeluar = [...perJenis].map(([nama, jumlah]) => nama + " " + rapi(jumlah)).join(", ");
@@ -159,7 +164,7 @@ function buatLaporan(d, bulan) {
    atau "" kalau belum ada pembayaran yang dicatat. */
 function iuranSetahun(d, tahun) {
   const bulan = deretBulan(tahun + "-01", tahun + "-12");
-  return RUMAH.map(rumah => ({
+  return rumahDari(d).map(rumah => ({
     rumah,
     isi: bulan.map(b => {
       const p = d.bayar[rumah + "|" + b];
@@ -173,7 +178,7 @@ function bukuKas(d, tahun) {
   const masuk = Object.keys(d.bayar).map(k => satuPembayaran(d, k)).filter((kunci, i, semua) => semua.findIndex(x => x[0] === kunci[0]) === i)
     .map(kunci => {
       const p = d.bayar[kunci[0]], rumah = kunci[0].split("|")[0];
-      return { tanggal: p.tanggal, urut: RUMAH.indexOf(rumah), untuk: "Iuran " + rumah + ": " + ejaDeret(kunci.map(k => k.split("|")[1])),
+      return { tanggal: p.tanggal, urut: rumahDari(d).indexOf(rumah), untuk: "Iuran " + rumah + ": " + ejaDeret(kunci.map(k => k.split("|")[1])),
         cara: p.cara, masuk: kunci.reduce((s, k) => s + d.bayar[k].jumlah, 0), keluar: 0 };
     });
   const keluar = d.keluar.map(k => ({ tanggal: k.tanggal, urut: RUMAH.length, untuk: k.untuk, cara: "", masuk: 0, keluar: k.jumlah }));
@@ -289,8 +294,27 @@ function buatExcel(d, tahun, today) {
 
 /* ---------- Ringkasan untuk sekretaris ----------
    Hanya ini yang dikirim ke HP sekretaris. Nomor rumah tidak boleh masuk ke sini, juga kalau
-   tertulis di keterangan pengeluaran, misalnya "Kembalikan iuran C7" atau "blok C no. 7". */
-const tanpaNomorRumah = teks => teks.replace(/\b[A-D][\s./-]*(?:no(?:mor)?\.?\s*)?0?(?:10|[1-9])(?!\d)/gi, "(nomor rumah)");
+   tertulis di keterangan pengeluaran. Yang ditutup adalah huruf blok bersama nomornya, dalam urutan apa pun.
+   Tulisan yang tidak pasti (misalnya "MCB 10A") dibiarkan, karena bendahara ditanya dulu sebelum menyimpan. */
+const [polaNomorRumah, polaNomorContoh] = ["[A-D]", "[A-DP-S]"].map(blok => {
+  const angka = String.raw`(?:0*(?:10|[1-9])(?!\d|\.\d{3})|(?:satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)(?!\p{L}))`;
+  const sela = String.raw`(?:[\s.,:;/#_()–—-]|blok|rumah|rmh|nomor|nomer|nmr|no)*`;
+  const sambung = String.raw`\s*(?:[,;&+/–—-]|dan|atau|serta|sampai|s/d|s\.d\.?)\s*`;
+  const sebutan = String.raw`(?:rumah|rmh|nomor|nomer|nmr|no)[\s.:]*`;
+  const deret = `${angka}(?:${sambung}${angka})*`, akhir = String.raw`(?![\p{L}\d])`;
+  return [
+    // "rumah 7 blok P", "7 dan 8 blok P", "no 7 P"
+    String.raw`(?<![\p{L}\d])(?:${sebutan})*${deret}[\s.,/-]*(?:di\s+)?blok[\s.]*${blok}${akhir}`,
+    String.raw`(?<![\p{L}\d])(?:${sebutan})+${deret}[\s.,/-]*${blok}${akhir}`,
+    // "P7", "blokP7", "P no. 7", "P tujuh", "P7 dan 8"
+    String.raw`(?:(?<![\p{L}\d]|s[/.])|(?<=(?<!\p{L})(?:blok|rumah|rmh)))${blok}${sela}${angka}(?:${sambung}(?:${blok}${sela})?${angka})*`
+  ].map(pola => new RegExp(pola, "giu"));
+});
+const tanpaNomorRumah = (teks, contoh = false) =>
+  (contoh ? polaNomorContoh : polaNomorRumah).reduce((t, pola) => t.replace(pola, "(nomor rumah)"), teks);
+/* Penutup di atas tidak mungkin mengenali semuanya, jadi tulisan seperti ini ditunjukkan dulu ke bendahara. */
+const mungkinNomorRumah = (teks, contoh = false) =>
+  /\d|rumah|rmh|blok|(?<!\p{L})(?:nomor|nomer|nmr|no)(?!\p{L})/iu.test(teks) || tanpaNomorRumah(teks, contoh) !== teks;
 function buatRingkasan(d, sampaiBulan) {
   const jumlah = daftar => daftar.reduce((s, x) => s + x.jumlah, 0);
   return {
@@ -299,26 +323,29 @@ function buatRingkasan(d, sampaiBulan) {
       masuk: jumlah(Object.values(d.bayar).filter(p => bulanDari(p.tanggal) === bulan)),
       sudahBayar: ditagih(d, bulan).length - belumBayar(d, bulan).length,
       ditagih: ditagih(d, bulan).length,
-      keluar: keluarBulan(d, bulan).map(({ tanggal, untuk, jumlah }) => ({ tanggal, untuk: tanpaNomorRumah(untuk), jumlah })),
+      keluar: keluarBulan(d, bulan).map(({ tanggal, untuk, jumlah }) => ({ tanggal, untuk: tanpaNomorRumah(untuk, d.contoh), jumlah })),
       sisa: sisaKas(d, bulan)
     }))
   };
 }
 
 /* ---------- Tes ----------
-   Contoh dari CLAUDE.md. Dijalankan setiap aplikasi dibuka, dengan catatan karangan di memori dan
+   Contoh dari CLAUDE.md. Uang dan bulannya sama, tetapi rumahnya diganti blok karangan dengan persetujuan
+   bendahara, supaya nomor rumah tidak terbaca orang luar. Jangan menulis nomor rumah sungguhan di file ini.
+   Dijalankan setiap aplikasi dibuka, dengan catatan karangan di memori dan
    fungsi hitungan yang sama dengan yang dipakai layar. Angka "seharusnya" mengikuti CLAUDE.md:
    kalau tidak cocok, perbaiki hitungannya, bukan angkanya. */
 const catatanBaru = (mulai, kasAwal) =>
   ({ aplikasi: "iuran-rt", versi: 1, mulai, kasAwal, iuran: 50000, bayar: {}, keluar: [], kosong: [], iuranLama: [], berubah: 0, cadangan: null });
+const catatanContoh = (mulai, kasAwal) => ({ ...catatanBaru(mulai, kasAwal), contoh: true });
 const terima = (d, rumah, bulan, lama, tanggal) => {
   const rencana = rumah.map(r => rencanaBayar(d, r, bulan, lama));
   catatBayar(d, rencana, tanggal, "tunai");
   return rencana;
 };
 function catatanDesember() {
-  const d = catatanBaru("2026-12", 1250000);
-  terima(d, RUMAH.filter(r => !["A3", "B7", "C2", "D10"].includes(r)), "2026-12", 1, "2026-12-10");
+  const d = catatanContoh("2026-12", 1250000);
+  terima(d, RUMAH_CONTOH.filter(r => !["P3", "Q7", "R2", "S10"].includes(r)), "2026-12", 1, "2026-12-10");
   d.keluar.push({ id: "1", tanggal: "2026-12-15", untuk: "Sampah", jumlah: 800000 },
     { id: "2", tanggal: "2026-12-16", untuk: "Lampu jalan", jumlah: 150000 });
   return d;
@@ -334,20 +361,20 @@ const CONTOH = [
     const d = catatanDesember();
     return [
       ["Sisa kas akhir Desember", rupiah(sisaKas(d, "2026-12")), "Rp2.100.000"],
-      ["Belum membayar, hanya di layar", belumBayar(d, "2026-12").join(", "), "A3, B7, C2, D10"],
+      ["Belum membayar, hanya di layar", belumBayar(d, "2026-12").join(", "), "P3, Q7, R2, S10"],
       ["Laporan WhatsApp, tanpa nomor rumah", buatLaporan(d, "2026-12"), LAPORAN_DESEMBER]
     ];
   }],
-  ["Contoh Januari: C7 dan D4 kosong, A5 membayar tiga bulan", () => {
-    const d = catatanBaru("2027-01", 2100000);
-    for (const r of ["C7", "D4"]) tandaiKosong(d, r, "2027-01");
-    const lain = RUMAH.filter(r => !["A5", "C7", "D4"].includes(r));
-    const [a5] = terima(d, ["A5"], "2027-01", 3, "2027-01-10");
+  ["Contoh Januari: R7 dan S4 kosong, P5 membayar tiga bulan", () => {
+    const d = catatanContoh("2027-01", 2100000);
+    for (const r of ["R7", "S4"]) tandaiKosong(d, r, "2027-01");
+    const lain = RUMAH_CONTOH.filter(r => !["P5", "R7", "S4"].includes(r));
+    const [p5] = terima(d, ["P5"], "2027-01", 3, "2027-01-10");
     terima(d, lain, "2027-01", 1, "2027-01-10");
     const belumJanuari = belumBayar(d, "2027-01").length;
     terima(d, lain, "2027-02", 1, "2027-02-10");
     return [
-      ["Rp150.000 dari A5 untuk bulan", ejaDeret(a5.isi), "Januari, Februari, Maret 2027"],
+      ["Rp150.000 dari P5 untuk bulan", ejaDeret(p5.isi), "Januari, Februari, Maret 2027"],
       ["Yang belum membayar Januari", belumJanuari + " rumah", "0 rumah"],
       ["Laporan Januari", barisMasuk(d, "2027-01"), "Masuk: Rp2.000.000 (38 dari 38 rumah, iuran bulan lain 100.000)"],
       ["Sisa kas akhir Januari", rupiah(sisaKas(d, "2027-01")), "Rp4.100.000"],
@@ -355,35 +382,35 @@ const CONTOH = [
       ["Sisa kas akhir Februari", rupiah(sisaKas(d, "2027-02")), "Rp5.950.000"]
     ];
   }],
-  ["Contoh A3: belum membayar Desember, lalu memberi uang di bulan Januari", () => {
+  ["Contoh P3: belum membayar Desember, lalu memberi uang di bulan Januari", () => {
     const d = catatanDesember(), sedikit = catatanDesember();
-    for (const r of ["C7", "D4"]) tandaiKosong(d, r, "2027-01");
-    const [a3] = terima(d, ["A3"], "2027-01", 3, "2027-01-10");
-    const [satu] = terima(sedikit, ["A3"], "2027-01", 1, "2027-01-10");
+    for (const r of ["R7", "S4"]) tandaiKosong(d, r, "2027-01");
+    const [p3] = terima(d, ["P3"], "2027-01", 3, "2027-01-10");
+    const [satu] = terima(sedikit, ["P3"], "2027-01", 1, "2027-01-10");
     return [
-      ["Kalau memberi Rp150.000, untuk bulan", ejaDeret(a3.isi), "Desember 2026, Januari, Februari 2027"],
+      ["Kalau memberi Rp150.000, untuk bulan", ejaDeret(p3.isi), "Desember 2026, Januari, Februari 2027"],
       ["Kalau memberi Rp50.000, untuk bulan", ejaDeret(satu.isi), "Desember 2026"],
-      ["Masih belum membayar Desember", belumBayar(d, "2026-12").join(", "), "B7, C2, D10"],
+      ["Masih belum membayar Desember", belumBayar(d, "2026-12").join(", "), "Q7, R2, S10"],
       ["Sisa kas akhir Januari, dengan Rp150.000", rupiah(sisaKas(d, "2027-01")), "Rp2.250.000"],
       ["Laporan Desember tidak berubah", buatLaporan(d, "2026-12"), LAPORAN_DESEMBER]
     ];
   }],
   ["Contoh iuran naik menjadi 60.000 mulai Maret 2027", () => {
     const d = catatanDesember(), jumlah = x => rupiah(x.isi.reduce((s, b) => s + d.bayar[x.rumah + "|" + b].jumlah, 0));
-    terima(d, ["A5"], "2027-01", 3, "2027-01-10");
+    terima(d, ["P5"], "2027-01", 3, "2027-01-10");
     gantiIuran(d, "2027-03", 60000);
-    const [a3] = terima(d, ["A3"], "2027-03", 4, "2027-03-10");
-    const [b7] = terima(d, ["B7"], "2027-03", 1, "2027-03-10");
+    const [p3] = terima(d, ["P3"], "2027-03", 4, "2027-03-10");
+    const [q7] = terima(d, ["Q7"], "2027-03", 1, "2027-03-10");
     return [
-      ["A5 membayar tiga bulan sebelum iuran naik, Maret tetap lunas", belumBayar(d, "2027-03").includes("A5") ? "belum" : "lunas", "lunas"],
-      ["B7 melunasi tunggakan Desember di bulan Maret", ejaDeret(b7.isi) + ", " + jumlah(b7), "Desember 2026, Rp50.000"],
-      ["A3 melunasi Desember sampai Maret", ejaDeret(a3.isi) + ", " + jumlah(a3), "Desember 2026, Januari, Februari, Maret 2027, Rp210.000"]
+      ["P5 membayar tiga bulan sebelum iuran naik, Maret tetap lunas", belumBayar(d, "2027-03").includes("P5") ? "belum" : "lunas", "lunas"],
+      ["Q7 melunasi tunggakan Desember di bulan Maret", ejaDeret(q7.isi) + ", " + jumlah(q7), "Desember 2026, Rp50.000"],
+      ["P3 melunasi Desember sampai Maret", ejaDeret(p3.isi) + ", " + jumlah(p3), "Desember 2026, Januari, Februari, Maret 2027, Rp210.000"]
     ];
   }],
   ["Contoh daftar setahun untuk ketua RT", () => {
     const d = catatanDesember();
-    for (const r of ["C7", "D4"]) tandaiKosong(d, r, "2027-01");
-    terima(d, ["A3"], "2027-01", 3, "2027-01-10");
+    for (const r of ["R7", "S4"]) tandaiKosong(d, r, "2027-01");
+    terima(d, ["P3"], "2027-01", 3, "2027-01-10");
     d.keluar.push({ id: "3", tanggal: "2027-01-09", untuk: "Sampah", jumlah: 800000 });
     const isi = (tahun, rumah, n) => iuranSetahun(d, tahun).find(x => x.rumah === rumah).isi.slice(0, n).map(x => x || "-").join(", ");
     const lama = bukuKas(d, 2026), baru = bukuKas(d, 2027);
@@ -391,10 +418,10 @@ const CONTOH = [
       ["Sisa kas di baris terakhir 2026", rupiah(lama.akhir), "Rp2.100.000"],
       ["Sisa kas di baris pertama 2027", baru.namaAwal + ": " + rupiah(baru.awal), "Sisa kas akhir Desember 2026: Rp2.100.000"],
       ["Baris uang 2027, berurutan tanggal", baru.baris.map(x => x.tanggal + " " + x.untuk + " " + rupiah(x.masuk - x.keluar) + ", sisa " + rupiah(x.sisa)).join("\n"),
-        "2027-01-09 Sampah -Rp800.000, sisa Rp1.300.000\n2027-01-10 Iuran A3: Desember 2026, Januari, Februari 2027 Rp150.000, sisa Rp1.450.000"],
-      ["A3, Januari sampai Maret 2027", isi(2027, "A3", 3), "2027-01-10, 2027-01-10, -"],
-      ["C7, Januari 2027", isi(2027, "C7", 1), "rumah kosong"],
-      ["A1, Januari 2026", isi(2026, "A1", 1), "buku tulis"]
+        "2027-01-09 Sampah -Rp800.000, sisa Rp1.300.000\n2027-01-10 Iuran P3: Desember 2026, Januari, Februari 2027 Rp150.000, sisa Rp1.450.000"],
+      ["P3, Januari sampai Maret 2027", isi(2027, "P3", 3), "2027-01-10, 2027-01-10, -"],
+      ["R7, Januari 2027", isi(2027, "R7", 1), "rumah kosong"],
+      ["P1, Januari 2026", isi(2026, "P1", 1), "buku tulis"]
     ];
   }],
   ["Contoh yang dilihat sekretaris", () => {
@@ -404,7 +431,7 @@ const CONTOH = [
       ["Uang masuk", rupiah(b.masuk), "Rp1.800.000"],
       ["Pengeluaran", b.keluar.map(k => k.untuk + " " + rupiah(k.jumlah)).join(", "), "Sampah Rp800.000, Lampu jalan Rp150.000"],
       ["Sudah membayar", b.sudahBayar + " dari " + b.ditagih + " rumah", "36 dari 40 rumah"],
-      ["Nomor rumah yang ikut terkirim", (JSON.stringify(r).match(/\b[A-D]([1-9]|10)\b/g) || []).join(", ") || "tidak ada", "tidak ada"]
+      ["Nomor rumah yang ikut terkirim", (JSON.stringify(r).match(/\b[A-DP-S]([1-9]|10)\b/g) || []).join(", ") || "tidak ada", "tidak ada"]
     ];
   }]
 ];
@@ -427,18 +454,18 @@ const bulanSah = b => typeof b === "string" && tanggalSah(b + "-01");
 const uangSah = n => Number.isSafeInteger(n) && n >= 0;
 function periksa(d) {
   const objek = x => x && typeof x === "object" && !Array.isArray(x);
-  const sah = objek(d) && d.aplikasi === "iuran-rt" && d.versi === 1 &&
+  const sah = objek(d) && d.aplikasi === "iuran-rt" && d.versi === 1 && (d.contoh === undefined || d.contoh === true) &&
     bulanSah(d.mulai) && uangSah(d.kasAwal) && uangSah(d.iuran) && d.iuran > 0 &&
     objek(d.bayar) && Array.isArray(d.keluar) &&
     Object.entries(d.bayar).every(([k, v]) => {
       const [r, b, lebih] = k.split("|");
-      return RUMAH.includes(r) && bulanSah(b) && lebih === undefined && objek(v) &&
+      return rumahDari(d).includes(r) && bulanSah(b) && lebih === undefined && objek(v) &&
         tanggalSah(v.tanggal) && uangSah(v.jumlah) && ["tunai", "transfer"].includes(v.cara) &&
         (v.grup === undefined || typeof v.grup === "string");
     }) &&
     (d.iuranLama === undefined || Array.isArray(d.iuranLama) && d.iuranLama.every((x, i, semua) => objek(x) && bulanSah(x.sampai) &&
       uangSah(x.jumlah) && x.jumlah > 0 && (!i || semua[i - 1].sampai < x.sampai))) &&
-    (d.kosong === undefined || Array.isArray(d.kosong) && d.kosong.every(k => objek(k) && RUMAH.includes(k.rumah) &&
+    (d.kosong === undefined || Array.isArray(d.kosong) && d.kosong.every(k => objek(k) && rumahDari(d).includes(k.rumah) &&
       bulanSah(k.dari) && (k.sampai === null || bulanSah(k.sampai) && k.sampai >= k.dari))) &&
     d.keluar.every(k => objek(k) && typeof k.id === "string" && tanggalSah(k.tanggal) && uangSah(k.jumlah) && typeof k.untuk === "string");
   if (!sah) throw new Error("isi catatan tidak lengkap");
@@ -449,5 +476,5 @@ function periksa(d) {
 }
 /* Dipakai oleh tes di folder tes. Di browser, baris ini tidak berpengaruh. */
 if (typeof module !== "undefined") {
-  module.exports = { RUMAH, CONTOH, jalankanTes, catatanBaru, catatanDesember, terima, rencanaBayar, catatBayar, tandaiKosong, gantiIuran, buatRingkasan, tanpaNomorRumah, buatLaporan, sisaKas, belumBayar, periksa };
+  module.exports = { RUMAH, CONTOH, jalankanTes, catatanBaru, catatanDesember, terima, rencanaBayar, catatBayar, tandaiKosong, gantiIuran, buatRingkasan, tanpaNomorRumah, mungkinNomorRumah, buatLaporan, sisaKas, belumBayar, periksa };
 }

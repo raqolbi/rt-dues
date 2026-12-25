@@ -8,7 +8,7 @@ require("firebase/compat/auth");
 require("firebase/compat/firestore");
 require("../aplikasi-online/simpan-umum.js");
 const { bukaOnline } = require("../aplikasi-online/simpan-online.js");
-const h = require("../aplikasi-online/hitungan.js");
+const { h, kosongkan } = require("./bantu.js");
 const { initializeTestEnvironment } = require("@firebase/rules-unit-testing");
 const fb = firebase.default || firebase;
 
@@ -64,7 +64,7 @@ test.before(async () => {
   });
 });
 test.beforeEach(async () => {
-  await env.clearFirestore();
+  await kosongkan(env);
   await env.withSecurityRulesDisabled(async x => {
     const db = x.firestore();
     for (const [e, peran] of [[BENDAHARA, "bendahara"], [KETUA, "ketua"], [SEKRETARIS, "sekretaris"]]) await db.doc("akses/" + e).set({ peran });

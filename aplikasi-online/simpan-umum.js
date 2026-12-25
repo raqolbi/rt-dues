@@ -5,6 +5,7 @@
      tahap      "memuat", "masuk" (belum masuk), "ditolak" (akun tidak punya akses), "siap", atau "galat"
      peran      "bendahara", "ketua", "sekretaris"
      isi        teks JSON: catatan lengkap, atau ringkasan untuk sekretaris. null = belum ada catatan
+     akses, bendahara   siapa saja yang terdaftar. Hanya diisi untuk bendahara
      versi      naik satu setiap kali disimpan
      tersambung false = isinya mungkin bukan yang terbaru */
 
