@@ -274,10 +274,17 @@ function deretBulan(dari, sampai) {
   for (let b = dari; b <= sampai; b = geser(b, 1)) hasil.push(b);
   return hasil;
 }
+/* Kosong menghasilkan null. Tulisan yang tidak pasti artinya (150rb, 1,5 juta) menghasilkan NaN
+   supaya ditolak, bukan ditebak. */
 function bacaUang(teks) {
-  const angka = teks.trim().replace(/,\d{1,2}$/, "").replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 12);
-  return angka === "" ? null : Number(angka);
+  const isi = teks.trim();
+  if (isi === "") return null;
+  const angka = isi.replace(/^rp\.?\s*/i, "").replace(/,(-|00)$/, "");
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(angka)) return NaN;
+  const n = Number(angka.replace(/\./g, ""));
+  return n < 1e12 ? n : NaN;
 }
+const UANG_TIDAK_JELAS = "Jumlah uangnya tidak terbaca. Tulis lengkap dengan angka saja, misalnya 150.000, bukan 150rb.";
 
 /* ---------- Hitungan ----------
    Kas dihitung dari tanggal uang diterima atau keluar, bukan dari bulan iurannya.
@@ -623,6 +630,7 @@ $("formKeluar").onsubmit = async e => {
     : tanggal > hariIni() ? "Tanggalnya belum terjadi. Periksa tanggal uang keluar."
     : bulanDari(tanggal) < data.mulai ? "Pengeluaran sebelum " + namaBulan(data.mulai) + " sudah termasuk di sisa kas awal, jadi tidak perlu dicatat."
     : !untuk ? "Tulis uangnya untuk apa, misalnya Sampah."
+    : Number.isNaN(jumlah) ? UANG_TIDAK_JELAS
     : !jumlah ? "Isi jumlahnya, misalnya 150.000." : "";
   $("keluarGalat").textContent = salah;
   if (salah) return;
@@ -651,13 +659,13 @@ $("salin").onclick = async () => {
     : "Laporan belum tersalin. Klik kotak laporan, tekan Ctrl+A lalu Ctrl+C.", true);
 };
 
-/* Mengetik 800000 langsung tampil 800.000. */
+/* Mengetik 800000 langsung tampil 800.000. Kalau ada huruf atau tanda lain, tulisannya dibiarkan
+   terlihat apa adanya, lalu diperiksa saat disimpan. */
 document.addEventListener("input", e => {
   const el = e.target;
-  if (!el.matches("[data-uang]")) return;
+  if (!el.matches("[data-uang]") || !/^[\d.]*$/.test(el.value)) return;
   const digitKanan = el.value.slice(el.selectionStart).replace(/\D/g, "").length;
-  const n = bacaUang(el.value);
-  el.value = n === null ? "" : rapi(n);
+  el.value = rapi(el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, ""));
   let i = el.value.length;
   for (let sisa = digitKanan; sisa > 0 && i > 0; i--) if (/\d/.test(el.value[i - 1])) sisa--;
   el.setSelectionRange(i, i);
@@ -670,6 +678,7 @@ $("aturBulan").onchange = () => { $("aturLabelKas").textContent = labelKas($("at
 $("formMulai").onsubmit = e => {
   e.preventDefault();
   const kasAwal = bacaUang($("mulaiKas").value);
+  if (Number.isNaN(kasAwal)) { $("mulaiGalat").textContent = UANG_TIDAK_JELAS; return; }
   if (kasAwal === null) { $("mulaiGalat").textContent = "Isi sisa kasnya. Kalau kas kosong, isi 0."; return; }
   muat();
   if (!data && !rusak) {
@@ -693,7 +702,8 @@ function isiFormAtur() {
 $("formAtur").onsubmit = e => {
   e.preventDefault();
   const kasAwal = bacaUang($("aturKas").value), iuran = bacaUang($("aturIuran").value), mulai = $("aturBulan").value;
-  const salah = kasAwal === null ? "Isi sisa kasnya. Kalau kas kosong, isi 0." : !iuran ? "Isi iuran per rumah." : "";
+  const salah = Number.isNaN(kasAwal) || Number.isNaN(iuran) ? UANG_TIDAK_JELAS
+    : kasAwal === null ? "Isi sisa kasnya. Kalau kas kosong, isi 0." : !iuran ? "Isi iuran per rumah." : "";
   $("aturGalat").textContent = salah;
   if (salah) return;
   if (ubah(d => { Object.assign(d, { kasAwal, iuran, mulai }); })) pesan("Pengaturan disimpan. Sisa kas sekarang " + $("kas").textContent + ".");
