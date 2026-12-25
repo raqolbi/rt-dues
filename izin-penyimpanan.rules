@@ -1,0 +1,72 @@
+rules_version = '2';
+
+// Siapa boleh membaca dan menulis apa. Ini penjaga yang sebenarnya: tetap berlaku
+// walaupun seseorang mengutak-atik aplikasinya.
+//
+// akses/{email} berisi { peran: "bendahara" | "ketua" | "sekretaris" }.
+// Baris bendahara hanya bisa dibuat dan diubah dari halaman Firebase, tidak dari aplikasi.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function akunGoogle() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function alamatSaya() {
+      return request.auth.token.email.lower();
+    }
+
+    function peranDari(alamat) {
+      return get(/databases/$(database)/documents/akses/$(alamat)).data.peran;
+    }
+
+    function berperan(daftar) {
+      return akunGoogle() && peranDari(alamatSaya()) in daftar;
+    }
+
+    // Catatan dan ringkasan harus selalu disimpan bersama, dengan nomor versi yang sama.
+    function isiSah(isian, pasangan) {
+      return request.resource.data.keys().hasOnly(isian)
+        && request.resource.data.keys().hasAll(isian)
+        && request.resource.data.isi is string
+        && request.resource.data.isi.size() < 1000000
+        && request.resource.data.versi is int
+        && request.resource.data.waktu == request.time
+        && getAfter(/databases/$(database)/documents/$(pasangan)/utama).data.versi == request.resource.data.versi;
+    }
+
+    match /catatan/utama {
+      allow get: if berperan(['bendahara', 'ketua']);
+      allow create: if berperan(['bendahara'])
+        && isiSah(['isi', 'versi', 'waktu', 'kode'], 'ringkasan')
+        && request.resource.data.versi == 1;
+      // Versi harus tepat naik satu, supaya simpanan dari perangkat yang ketinggalan ditolak.
+      allow update: if berperan(['bendahara'])
+        && isiSah(['isi', 'versi', 'waktu', 'kode'], 'ringkasan')
+        && request.resource.data.versi == resource.data.versi + 1;
+    }
+
+    match /ringkasan/utama {
+      allow get: if berperan(['bendahara', 'ketua', 'sekretaris']);
+      allow create, update: if berperan(['bendahara'])
+        && isiSah(['isi', 'versi', 'waktu'], 'catatan');
+    }
+
+    match /akses/{alamat} {
+      function peranBaruSah() {
+        return request.resource.data.keys().hasOnly(['peran'])
+          && request.resource.data.peran in ['ketua', 'sekretaris']
+          && alamat == alamat.lower();
+      }
+      allow get: if akunGoogle() && (alamat == alamatSaya() || berperan(['bendahara']));
+      allow list: if berperan(['bendahara']);
+      allow create: if berperan(['bendahara']) && peranBaruSah();
+      allow update: if berperan(['bendahara']) && resource.data.peran != 'bendahara' && peranBaruSah();
+      allow delete: if berperan(['bendahara']) && resource.data.peran != 'bendahara';
+    }
+
+    // Selain yang disebut di atas, semuanya ditolak.
+  }
+}

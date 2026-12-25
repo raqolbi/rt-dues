@@ -3,10 +3,23 @@
 - Saya tidak bisa memprogram. Jelaskan dengan bahasa sehari-hari.
 - Aplikasinya berbahasa Indonesia.
 - Uang tidak pernah ditebak. Kalau tidak jelas, tolak atau tanya.
-- Nomor rumah yang belum membayar tidak boleh keluar dari layar saya, termasuk di laporan WhatsApp.
+- Nomor rumah yang belum membayar hanya boleh terlihat di layar saya dan di layar ketua RT. Sekretaris tidak boleh melihatnya, dan tidak boleh ada di laporan WhatsApp.
 - Sebelum mengubah apa pun, buat titik aman dulu di git: titik-aman-4, lalu 5, dan seterusnya.
 - Setelah mengubah, coba dengan contoh Desember di bawah. Sisa kasnya harus Rp2.100.000.
 - Semua contoh di bawah sudah menjadi tes di dalam aplikasi: Cadangan dan pengaturan, lalu Jalankan tes. Setelah mengubah, semuanya harus cocok. Angka contoh dan tesnya tidak boleh diganti tanpa persetujuan saya.
+
+## Aplikasi online
+- Ada tiga peran, masing-masing dengan satu akun Google. Akun lain ditolak.
+  - Bendahara: mencatat dan melihat semuanya, dari laptop dan dari HP.
+  - Ketua RT: hanya melihat, termasuk rumah mana yang sudah dan belum membayar.
+  - Sekretaris: hanya melihat sisa kas, jumlah uang masuk, rincian pengeluaran, dan berapa rumah yang sudah membayar. Tidak ada nomor rumah, dan datanya juga tidak dikirim ke HP sekretaris.
+- Yang menjaga batas ini adalah izin di penyimpanan internetnya, bukan hanya tampilan di layar.
+- Kalau internet putus, aplikasi mengatakan terus terang bahwa catatannya belum tersimpan atau belum pasti. Jangan pernah tertulis "Tersimpan" kalau belum.
+- Kalau laptop dan HP dipakai bersamaan, catatan yang satu tidak boleh menimpa yang lain.
+- Hanya ada satu buku kas. Sampai hari pindah, buku kas yang asli adalah iuran-rt.html di laptop, dan file itu tidak boleh diubah. Sesudah pindah, iuran-rt.html tidak dipakai mencatat lagi.
+- Versi coba di laptop memakai catatan sendiri. Catatan asli tidak boleh tersentuh.
+- Cadangan disimpan paling sedikit sebulan sekali.
+- Warga sudah diberi tahu lewat grup bahwa catatan iuran akan disimpan online, dan tidak ada yang keberatan (Desember 2026).
 
 ## Membayar beberapa bulan sekaligus
 - Boleh 1 sampai 12 bulan.
@@ -29,6 +42,10 @@
 - 36 rumah membayar, jadi masuk 1.800.000.
 - Keluar: sampah 800.000 dan lampu jalan 150.000.
 - Belum membayar: A3, B7, C2, D10. Daftar ini hanya di layar.
+
+## Contoh yang dilihat sekretaris
+- Lanjutan contoh Desember: sisa kas 2.100.000, uang masuk 1.800.000, sampah 800.000, lampu jalan 150.000, 36 dari 40 rumah sudah membayar.
+- A3, B7, C2, D10, dan nomor rumah lainnya tidak ada.
 
 ## Contoh Januari
 - Sisa kas akhir Desember 2.100.000, tidak ada tunggakan. C7 dan D4 kosong, jadi 38 rumah ditagih.

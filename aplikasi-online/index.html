@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Iuran RT online</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='5' fill='%23175c43'/><path d='M6 16 16 7l10 9v10H6z' fill='white'/></svg>">
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+<div class="coba" id="batangCoba" hidden>
+  <div class="lebar">
+    <strong>Versi coba. Bukan catatan asli.</strong>
+    <label>Lihat sebagai <select id="cobaPeran"></select></label>
+    <label class="centang"><input type="checkbox" id="cobaPutus"> Pura-pura internet putus</label>
+    <button type="button" class="tombol kecil" id="cobaUlang">Ulangi dari contoh Desember</button>
+  </div>
+</div>
+<header>
+  <div class="lebar kepala">
+    <h1>Iuran RT</h1>
+    <p class="kas" id="kasKepala">Sisa kas sekarang <strong id="kas"></strong></p>
+  </div>
+  <div class="lebar siapa" id="siapa">
+    <span id="siapaTeks"></span>
+    <button type="button" class="tombol kecil" id="keluarAkun">Keluar</button>
+  </div>
+  <nav class="lebar" id="menu" aria-label="Menu">
+    <button type="button" data-layar="ringkasan" data-untuk="ketua sekretaris">Kas</button>
+    <button type="button" data-layar="iuran" data-untuk="bendahara ketua">Iuran</button>
+    <button type="button" data-layar="keluar" data-untuk="bendahara">Pengeluaran</button>
+    <button type="button" data-layar="laporan" data-untuk="bendahara">Laporan</button>
+    <button type="button" data-layar="atur" data-untuk="bendahara">Cadangan dan pengaturan</button>
+  </nav>
+</header>
+
+<div class="ingat" id="ingatPutus" role="status" hidden>
+  <div class="lebar"><span id="ingatPutusTeks"></span></div>
+</div>
+
+<div class="ingat" id="ingat" hidden>
+  <div class="lebar">
+    <span id="ingatTeks"></span>
+    <button type="button" class="tombol kecil" data-cadangkan>Simpan cadangan</button>
+  </div>
+</div>
+
+<div class="ingat" id="ingatTes" role="alert" hidden>
+  <div class="lebar">
+    <span>Hitungan aplikasi ini tidak cocok dengan contoh. Jangan mencatat dulu.</span>
+    <button type="button" class="tombol kecil" data-tes>Lihat yang tidak cocok</button>
+  </div>
+</div>
+
+<main class="lebar" id="isi">
+  <section id="layar-memuat" class="bagian">
+    <h2>Membuka catatan</h2>
+    <p id="memuatTeks">Sebentar, sedang menghubungi internet.</p>
+  </section>
+
+  <section id="layar-masuk" hidden class="bagian">
+    <h2>Kas RT</h2>
+    <p>Hanya untuk bendahara, ketua RT, dan sekretaris. Masuk dengan akun Google yang sudah didaftarkan.</p>
+    <button type="button" class="tombol utama" id="masuk">Masuk dengan Google</button>
+    <p class="galat" role="alert" id="masukGalat"></p>
+  </section>
+
+  <section id="layar-ditolak" hidden class="bagian">
+    <h2>Akun ini tidak punya akses</h2>
+    <p>Akun yang dipakai: <strong id="ditolakEmail"></strong></p>
+    <p>Kalau seharusnya boleh, minta bendahara mendaftarkan alamat itu, persis seperti tertulis di atas. Kalau salah pilih akun, keluar dulu lalu masuk lagi.</p>
+    <button type="button" class="tombol" id="ditolakKeluar">Keluar dan pilih akun lain</button>
+  </section>
+
+  <section id="layar-galat" hidden class="bagian">
+    <h2>Aplikasi belum bisa dibuka</h2>
+    <p id="galatTeks"></p>
+    <button type="button" class="tombol utama" id="muatUlang">Muat ulang</button>
+  </section>
+
+  <section id="layar-belumada" hidden class="bagian">
+    <h2>Belum ada catatan</h2>
+    <p>Bendahara belum memasukkan catatan kas ke sini.</p>
+  </section>
+
+  <section id="layar-ringkasan" hidden>
+    <div class="bulan" data-pilih-bulan="ringkasan"></div>
+    <h2 id="ringkasanJudul"></h2>
+    <dl class="ringkasan" id="ringkasanIsi"></dl>
+    <div id="ringkasanKeluar"></div>
+  </section>
+
+  <section id="layar-rusak" hidden class="bagian">
+    <h2>Catatan tidak bisa dibaca</h2>
+    <p id="rusakTeks"></p>
+    <button type="button" class="tombol utama" id="rusakPulihkan" data-pulihkan>Pulihkan dari cadangan</button>
+  </section>
+
+  <section id="layar-mulai" hidden class="bagian">
+    <h2>Isi sekali saja sebelum mulai</h2>
+    <form novalidate id="formMulai">
+      <div class="baris">
+        <label class="isian"><span>Mulai mencatat dari bulan</span><select id="mulaiBulan"></select></label>
+        <label class="isian"><span id="mulaiLabelKas"></span><input type="text" inputmode="numeric" autocomplete="off" id="mulaiKas" data-uang></label>
+      </div>
+      <p class="redup" style="margin-top:12px">Lihat angkanya di buku tulis. Contoh: 1.250.000. Kalau kas kosong, isi 0.</p>
+      <p class="galat" role="alert" id="mulaiGalat"></p>
+      <p style="margin-top:16px"><button class="tombol utama">Mulai mencatat</button></p>
+    </form>
+    <p style="margin-top:32px">Sudah punya file cadangan dari iuran-rt.html? Pakai itu, jangan mengisi kotak di atas.</p>
+    <button type="button" class="tombol" data-pulihkan>Pulihkan dari cadangan</button>
+  </section>
+
+  <section id="layar-iuran" hidden>
+    <div class="bulan" data-pilih-bulan="iuran"></div>
+    <div class="belum">
+      <h2 id="belumJudul"></h2>
+      <p id="belumDaftar"></p>
+    </div>
+    <p class="kabar" id="iuranKetua" hidden>Daftar ini hanya untuk ketua RT. Jangan difoto atau diteruskan ke grup.</p>
+    <p class="redup" id="iuranPetunjuk">Klik rumah yang membayar, boleh beberapa sekaligus. Klik rumah hijau untuk melihat atau menghapus catatannya.</p>
+    <div class="denah" id="denah"></div>
+    <form novalidate class="formulir" id="formBayar">
+      <h2 id="bayarJudul"></h2>
+      <p id="bayarDipilih"></p>
+      <p class="kabar" id="bayarKabar" role="status"></p>
+      <div class="baris">
+        <label class="isian"><span>Untuk berapa bulan</span><select id="bayarLama"></select></label>
+        <label class="isian"><span>Tanggal uang diterima</span><input type="date" id="bayarTanggal"></label>
+        <fieldset><legend>Cara membayar</legend>
+          <div class="cara">
+            <label><input type="radio" name="cara" value="tunai"> Tunai</label>
+            <label><input type="radio" name="cara" value="transfer"> Transfer</label>
+          </div>
+        </fieldset>
+        <button class="tombol utama">Simpan pembayaran</button>
+      </div>
+      <p class="eja redup" id="bayarEja"></p>
+      <p class="galat" role="alert" id="bayarGalat"></p>
+    </form>
+  </section>
+
+  <section id="layar-keluar" hidden>
+    <form novalidate class="formulir" id="formKeluar">
+      <h2>Catat pengeluaran</h2>
+      <div class="baris">
+        <label class="isian"><span>Tanggal uang keluar</span><input type="date" id="keluarTanggal"></label>
+        <label class="isian"><span>Untuk apa</span><input type="text" id="keluarUntuk" list="saranUntuk" maxlength="80" autocomplete="off"></label>
+        <datalist id="saranUntuk"></datalist>
+        <label class="isian"><span>Jumlah (rupiah)</span><input type="text" inputmode="numeric" autocomplete="off" id="keluarJumlah" data-uang></label>
+        <button class="tombol utama">Simpan pengeluaran</button>
+      </div>
+      <p class="redup" style="margin-top:8px">Tulisan "Untuk apa" ikut muncul di laporan WhatsApp dan di layar sekretaris. Jangan menulis nama atau nomor rumah di situ.</p>
+      <p class="eja redup" id="keluarEja"></p>
+      <p class="galat" role="alert" id="keluarGalat"></p>
+    </form>
+    <div class="bulan" data-pilih-bulan="keluar" style="margin:24px 0 0"></div>
+    <div id="keluarDaftar"></div>
+  </section>
+
+  <section id="layar-laporan" hidden>
+    <div class="bulan" data-pilih-bulan="laporan"></div>
+    <p class="redup" id="laporanCatatan"></p>
+    <textarea id="teksLaporan" readonly aria-label="Isi laporan"></textarea>
+    <button type="button" class="tombol utama" id="salin">Salin laporan</button>
+    <form novalidate class="bagian" id="formExcel" style="margin-top:40px">
+      <h2>Daftar setahun untuk ketua RT</h2>
+      <p>File Excel dengan dua lembar: tanggal bayar setiap rumah, serta semua uang masuk dan keluar dengan sisa kasnya.</p>
+      <p class="kabar">Di file ini terlihat rumah mana yang belum membayar. Kirim hanya ke ketua RT, jangan ke grup.</p>
+      <div class="baris">
+        <label class="isian"><span>Tahun</span><select id="excelTahun"></select></label>
+        <button class="tombol">Buat file Excel</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="layar-atur" hidden>
+    <div class="bagian">
+      <h2>Cadangan</h2>
+      <p id="cadanganPenjelasan"></p>
+      <p id="cadanganTerakhir"></p>
+      <div class="baris">
+        <button type="button" class="tombol utama" data-cadangkan>Simpan cadangan</button>
+        <button type="button" class="tombol" data-pulihkan>Pulihkan dari cadangan</button>
+      </div>
+    </div>
+    <div class="bagian">
+      <h2>Siapa yang bisa melihat</h2>
+      <p>Ketua RT melihat kas dan rumah mana yang belum membayar. Sekretaris hanya melihat kas, tanpa nomor rumah. Keduanya tidak bisa mengubah apa pun.</p>
+      <p class="kabar" id="aksesCoba" hidden>Di versi coba, daftar ini hanya contoh dan tidak mengirim apa pun.</p>
+      <div id="aksesDaftar"></div>
+      <form novalidate id="formAkses">
+        <div class="baris">
+          <label class="isian"><span>Sebagai</span><select id="aksesPeran"><option value="">Pilih</option><option value="ketua">Ketua RT</option><option value="sekretaris">Sekretaris</option></select></label>
+          <label class="isian"><span>Alamat email akun Google</span><input type="text" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="off" id="aksesEmail"></label>
+          <button class="tombol">Beri akses</button>
+        </div>
+        <p class="galat" role="alert" id="aksesGalat"></p>
+      </form>
+    </div>
+    <div class="bagian">
+      <h2>Rumah kosong</h2>
+      <p>Rumah kosong tidak ditagih dan tidak masuk daftar yang belum membayar, sampai ditempati lagi.</p>
+      <div id="kosongDaftar"></div>
+      <form novalidate id="formKosong">
+        <div class="baris">
+          <label class="isian"><span>Rumah</span><select id="kosongRumah"></select></label>
+          <label class="isian"><span>Kosong mulai bulan</span><select id="kosongDari"></select></label>
+          <button class="tombol">Tandai kosong</button>
+        </div>
+        <p class="galat" role="alert" id="kosongGalat"></p>
+      </form>
+    </div>
+    <div class="bagian">
+      <h2>Iuran per rumah sebulan</h2>
+      <div id="iuranDaftar"></div>
+      <form novalidate id="formIuran">
+        <div class="baris">
+          <label class="isian"><span>Iuran baru (rupiah)</span><input type="text" inputmode="numeric" autocomplete="off" id="iuranJumlah" data-uang></label>
+          <label class="isian"><span>Berlaku mulai bulan</span><select id="iuranDari"></select></label>
+          <button class="tombol">Simpan iuran baru</button>
+        </div>
+        <p class="redup" style="margin-top:12px">Setiap bulan dihitung dengan iuran bulan itu, termasuk tunggakan. Pembayaran yang sudah dicatat tidak ikut berubah.</p>
+        <p class="galat" role="alert" id="iuranGalat"></p>
+      </form>
+    </div>
+    <form novalidate class="bagian" id="formAtur">
+      <h2>Pengaturan</h2>
+      <div class="baris">
+        <label class="isian"><span>Mulai mencatat dari bulan</span><select id="aturBulan"></select></label>
+        <label class="isian"><span id="aturLabelKas"></span><input type="text" inputmode="numeric" autocomplete="off" id="aturKas" data-uang></label>
+      </div>
+      <p class="galat" role="alert" id="aturGalat"></p>
+      <button class="tombol">Simpan pengaturan</button>
+    </form>
+    <div class="bagian" id="bagianTes">
+      <h2>Tes hitungan</h2>
+      <p>Aplikasi menghitung ulang contoh-contoh yang jawabannya sudah pasti. Tes ini memakai catatan karangan, jadi catatan asli tidak disentuh.</p>
+      <button type="button" class="tombol" data-tes>Jalankan tes</button>
+      <div id="tesHasil" role="status"></div>
+    </div>
+  </section>
+</main>
+
+<button type="button" class="tombol utama" id="keFormBayar" hidden></button>
+<div id="pesan" role="status"></div>
+<input type="file" id="fileCadangan" accept=".json,application/json" hidden>
+<dialog id="dialog" aria-labelledby="dialogJudul">
+  <h2 id="dialogJudul"></h2>
+  <p id="dialogIsi"></p>
+  <div class="baris">
+    <button type="button" class="tombol" id="dialogTidak"></button>
+    <button type="button" class="tombol" id="dialogYa"></button>
+  </div>
+</dialog>
+<script src="hitungan.js"></script>
+<script src="simpan-umum.js"></script>
+<script src="simpan-coba.js"></script>
+<script src="simpan-online.js"></script>
+<script src="pengaturan-firebase.js"></script>
+<script src="tampilan.js"></script>
+</body>
+</html>
