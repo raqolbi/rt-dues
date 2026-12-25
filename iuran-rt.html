@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iuran RT</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='5' fill='%23175c43'/><path d='M6 16 16 7l10 9v10H6z' fill='white'/></svg>">
+<style>
+  :root {
+    --tinta: #16302a;
+    --redup: #50645e;
+    --kertas: #edf2f0;
+    --putih: #ffffff;
+    --garis: #b4c4be;
+    --lunas: #175c43;
+    --pilih: #ffd23f;
+    --salah: #a3231b;
+    --angka: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--kertas); color: var(--tinta);
+    font: 17px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+  .lebar { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font: 600 24px/1.2 var(--angka); }
+  h2 { font: 600 22px/1.3 var(--angka); }
+  h3 { font-size: 17px; }
+  .redup { color: var(--redup); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid #1f5fd0; outline-offset: 2px; }
+
+  header { background: var(--putih); border-bottom: 1px solid var(--garis); }
+  .kepala { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; padding-top: 14px; padding-bottom: 10px; }
+  .kas { font-size: 17px; }
+  .kas strong { font: 600 28px/1.1 var(--angka); margin-left: 8px; }
+  .minus { color: var(--salah); }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; }
+  nav button { background: none; border: 0; border-bottom: 4px solid transparent; padding: 8px 14px; cursor: pointer; }
+  nav button:hover { background: var(--kertas); }
+  nav button[aria-current] { border-color: var(--lunas); font-weight: 600; }
+
+  main.lebar { padding-top: 18px; padding-bottom: 80px; }
+  .baris { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 20px; }
+  .bulan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+  label.isian { display: block; }
+  label.isian > span { display: block; font-weight: 600; margin-bottom: 4px; }
+  input[type=text], input[type=date], select {
+    min-height: 44px; padding: 6px 10px; background: var(--putih); border: 1px solid #71857e; border-radius: 4px;
+  }
+  .tombol { min-height: 44px; padding: 8px 18px; border-radius: 4px; border: 1px solid var(--tinta); background: var(--putih); cursor: pointer; }
+  .tombol:hover { background: var(--kertas); }
+  .tombol.utama { background: var(--lunas); border-color: var(--lunas); color: #fff; font-weight: 600; }
+  .tombol.utama:hover { background: #0f4431; }
+  .tombol.hapus { border-color: var(--salah); color: var(--salah); }
+  .tombol.kecil { min-height: 36px; padding: 4px 12px; }
+
+  .belum { margin-bottom: 16px; }
+  .belum p { font-size: 18px; }
+  .denah { display: grid; gap: 8px; margin: 10px 0 16px; }
+  .blok { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; }
+  .rumah {
+    min-height: 56px; padding: 2px; border-radius: 4px; border: 2px solid var(--garis);
+    background: var(--putih); cursor: pointer; text-align: center; line-height: 1.25;
+  }
+  .rumah b { display: block; font: 600 22px/1.2 var(--angka); }
+  .rumah small { font-size: 13px; }
+  .rumah:hover { border-color: var(--tinta); }
+  .rumah.lunas { background: var(--lunas); border-color: var(--lunas); color: #fff; }
+  .rumah[aria-pressed=true] { background: var(--pilih); border-color: var(--tinta); }
+
+  .formulir { background: var(--putih); border-top: 4px solid var(--lunas); padding: 18px 20px; }
+  .formulir h2 { margin-bottom: 10px; }
+  .formulir .baris { margin-top: 12px; }
+  .eja { min-height: 1.5em; margin-top: 8px; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+  .cara { display: flex; gap: 8px; }
+  .cara label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #71857e; border-radius: 4px; cursor: pointer; }
+  .cara input { width: 18px; height: 18px; accent-color: var(--lunas); }
+  .galat { color: var(--salah); font-weight: 600; margin-top: 10px; }
+  .galat:empty { display: none; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--putih); margin-top: 24px; }
+  th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--garis); overflow-wrap: anywhere; }
+  .uang { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tfoot td { font-weight: 600; border-bottom: 0; }
+
+  #teksLaporan { width: 100%; max-width: 640px; height: 440px; padding: 16px; background: var(--putih); border: 1px solid var(--garis); border-radius: 4px; resize: vertical; display: block; margin: 12px 0 14px; }
+  .bagian { max-width: 720px; margin-bottom: 36px; }
+  .bagian > * + * { margin-top: 12px; }
+  .ingat { background: #fff3c4; border-bottom: 1px solid #d9bd55; }
+  .ingat .lebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-top: 8px; padding-bottom: 8px; }
+  #pesan { position: fixed; left: 50%; top: 8px; z-index: 1; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--tinta); color: #fff; padding: 12px 20px; border-radius: 4px; }
+  #pesan:empty { display: none; }
+  dialog { border: 0; border-radius: 6px; padding: 24px; width: min(460px, calc(100% - 32px)); color: var(--tinta); }
+  dialog::backdrop { background: rgb(10 30 24 / .55); }
+  dialog p { margin: 10px 0 20px; white-space: pre-line; overflow-wrap: anywhere; }
+  @media (max-width: 760px) {
+    .lebar { padding-left: 14px; padding-right: 14px; }
+    .blok { grid-template-columns: repeat(5, 1fr); }
+    .blok + .blok { margin-top: 8px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="lebar kepala">
+    <h1>Iuran RT</h1>
+    <p class="kas" id="kasKepala">Sisa kas sekarang <strong id="kas"></strong></p>
+  </div>
+  <nav class="lebar" id="menu" aria-label="Menu">
+    <button type="button" data-layar="iuran">Iuran</button>
+    <button type="button" data-layar="keluar">Pengeluaran</button>
+    <button type="button" data-layar="laporan">Laporan</button>
+    <button type="button" data-layar="atur">Cadangan dan pengaturan</button>
+  </nav>
+</header>
+
+<div class="ingat" id="ingat" hidden>
+  <div class="lebar">
+    <span id="ingatTeks"></span>
+    <button type="button" class="tombol kecil" data-cadangkan>Simpan cadangan</button>
+  </div>
+</div>
+
+<main class="lebar">
+  <section id="layar-rusak" hidden class="bagian">
+    <h2>Catatan tidak bisa dibaca</h2>
+    <p id="rusakTeks"></p>
+    <button type="button" class="tombol utama" data-pulihkan>Pulihkan dari cadangan</button>
+  </section>
+
+  <section id="layar-mulai" hidden class="bagian">
+    <h2>Isi sekali saja sebelum mulai</h2>
+    <form novalidate id="formMulai">
+      <div class="baris">
+        <label class="isian"><span>Mulai mencatat dari bulan</span><select id="mulaiBulan"></select></label>
+        <label class="isian"><span id="mulaiLabelKas"></span><input type="text" inputmode="numeric" autocomplete="off" id="mulaiKas" data-uang></label>
+      </div>
+      <p class="redup" style="margin-top:12px">Lihat angkanya di buku tulis. Contoh: 1.250.000. Kalau kas kosong, isi 0.</p>
+      <p class="galat" role="alert" id="mulaiGalat"></p>
+      <p style="margin-top:16px"><button class="tombol utama">Mulai mencatat</button></p>
+    </form>
+    <p style="margin-top:32px">Sudah punya file cadangan dari aplikasi ini?</p>
+    <button type="button" class="tombol" data-pulihkan>Pulihkan dari cadangan</button>
+  </section>
+
+  <section id="layar-iuran" hidden>
+    <div class="bulan" data-pilih-bulan="iuran"></div>
+    <div class="belum">
+      <h2 id="belumJudul"></h2>
+      <p id="belumDaftar"></p>
+    </div>
+    <p class="redup">Klik rumah yang membayar, boleh beberapa sekaligus. Klik rumah hijau untuk melihat atau menghapus catatannya.</p>
+    <div class="denah" id="denah"></div>
+    <form novalidate class="formulir" id="formBayar">
+      <h2 id="bayarJudul"></h2>
+      <p id="bayarDipilih"></p>
+      <div class="baris">
+        <label class="isian"><span>Tanggal uang diterima</span><input type="date" id="bayarTanggal"></label>
+        <fieldset><legend>Cara membayar</legend>
+          <div class="cara">
+            <label><input type="radio" name="cara" value="tunai"> Tunai</label>
+            <label><input type="radio" name="cara" value="transfer"> Transfer</label>
+          </div>
+        </fieldset>
+        <button class="tombol utama">Simpan pembayaran</button>
+      </div>
+      <p class="eja redup" id="bayarEja"></p>
+      <p class="galat" role="alert" id="bayarGalat"></p>
+    </form>
+  </section>
+
+  <section id="layar-keluar" hidden>
+    <form novalidate class="formulir" id="formKeluar">
+      <h2>Catat pengeluaran</h2>
+      <div class="baris">
+        <label class="isian"><span>Tanggal uang keluar</span><input type="date" id="keluarTanggal"></label>
+        <label class="isian"><span>Untuk apa</span><input type="text" id="keluarUntuk" list="saranUntuk" maxlength="80" autocomplete="off"></label>
+        <datalist id="saranUntuk"></datalist>
+        <label class="isian"><span>Jumlah (rupiah)</span><input type="text" inputmode="numeric" autocomplete="off" id="keluarJumlah" data-uang></label>
+        <button class="tombol utama">Simpan pengeluaran</button>
+      </div>
+      <p class="eja redup" id="keluarEja"></p>
+      <p class="galat" role="alert" id="keluarGalat"></p>
+    </form>
+    <div class="bulan" data-pilih-bulan="keluar" style="margin:24px 0 0"></div>
+    <div id="keluarDaftar"></div>
+  </section>
+
+  <section id="layar-laporan" hidden>
+    <div class="bulan" data-pilih-bulan="laporan"></div>
+    <p class="redup" id="laporanCatatan"></p>
+    <textarea id="teksLaporan" readonly aria-label="Isi laporan"></textarea>
+    <button type="button" class="tombol utama" id="salin">Salin laporan</button>
+  </section>
+
+  <section id="layar-atur" hidden>
+    <div class="bagian">
+      <h2>Cadangan</h2>
+      <p>Semua catatan tersimpan di browser laptop ini. Kalau laptop rusak atau data browser dihapus, catatan ikut hilang. File cadangan adalah salinannya. Simpan juga di flashdisk.</p>
+      <p id="cadanganTerakhir"></p>
+      <div class="baris">
+        <button type="button" class="tombol utama" data-cadangkan>Simpan cadangan</button>
+        <button type="button" class="tombol" data-pulihkan>Pulihkan dari cadangan</button>
+      </div>
+    </div>
+    <form novalidate class="bagian" id="formAtur">
+      <h2>Pengaturan</h2>
+      <div class="baris">
+        <label class="isian"><span>Mulai mencatat dari bulan</span><select id="aturBulan"></select></label>
+        <label class="isian"><span id="aturLabelKas"></span><input type="text" inputmode="numeric" autocomplete="off" id="aturKas" data-uang></label>
+        <label class="isian"><span>Iuran per rumah sebulan</span><input type="text" inputmode="numeric" autocomplete="off" id="aturIuran" data-uang></label>
+      </div>
+      <p class="redup">Kalau iuran naik, ubah di sini. Pembayaran yang sudah dicatat tidak ikut berubah.</p>
+      <p class="galat" role="alert" id="aturGalat"></p>
+      <button class="tombol">Simpan pengaturan</button>
+    </form>
+  </section>
+</main>
+
+<div id="pesan" role="status"></div>
+<input type="file" id="fileCadangan" accept=".json,application/json" hidden>
+<dialog id="dialog" aria-labelledby="dialogJudul">
+  <h2 id="dialogJudul"></h2>
+  <p id="dialogIsi"></p>
+  <div class="baris">
+    <button type="button" class="tombol" id="dialogTidak"></button>
+    <button type="button" class="tombol" id="dialogYa"></button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+const KUNCI = "iuran-rt-catatan";
+const BLOK = ["A", "B", "C", "D"];
+const NOMOR = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const RUMAH = BLOK.flatMap(b => NOMOR.map(n => b + n));
+const NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const NAMA_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const $ = id => document.getElementById(id);
+
+/* ---------- Tanggal dan uang ---------- */
+const dua = n => String(n).padStart(2, "0");
+const rapi = n => String(n).replace(/\B(?=(\d{3})+$)/g, ".");
+const rupiah = n => (n < 0 ? "-" : "") + "Rp" + rapi(Math.abs(n));
+function hariIni() {
+  const d = new Date();
+  return d.getFullYear() + "-" + dua(d.getMonth() + 1) + "-" + dua(d.getDate());
+}
+const bulanDari = tanggal => tanggal.slice(0, 7);
+function geser(bulan, n) {
+  const [t, b] = bulan.split("-").map(Number);
+  const i = t * 12 + (b - 1) + n;
+  return Math.floor(i / 12) + "-" + dua(i % 12 + 1);
+}
+const namaBulan = b => NAMA_BULAN[Number(b.slice(5)) - 1] + " " + b.slice(0, 4);
+const ejaTanggal = t => Number(t.slice(8)) + " " + namaBulan(bulanDari(t));
+const ejaSingkat = t => Number(t.slice(8)) + " " + NAMA_BULAN[Number(t.slice(5, 7)) - 1].slice(0, 3);
+function ejaHari(t) {
+  const [y, m, d] = t.split("-").map(Number);
+  return NAMA_HARI[new Date(y, m - 1, d).getDay()] + ", " + ejaTanggal(t);
+}
+function hariPenghabisan(t) {
+  const [y, m, d] = t.split("-").map(Number);
+  return new Date(y, m - 1, d + 1).getMonth() !== m - 1;
+}
+function deretBulan(dari, sampai) {
+  const hasil = [];
+  for (let b = dari; b <= sampai; b = geser(b, 1)) hasil.push(b);
+  return hasil;
+}
+function bacaUang(teks) {
+  const angka = teks.trim().replace(/,\d{1,2}$/, "").replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 12);
+  return angka === "" ? null : Number(angka);
+}
+
+/* ---------- Hitungan ----------
+   Kas dihitung dari tanggal uang diterima atau keluar, bukan dari bulan iurannya.
+   Uang bertanggal sebelum bulan mulai sudah termasuk di sisa kas awal. */
+const daftarBayar = d => Object.entries(d.bayar).map(([k, v]) => {
+  const [rumah, bulan] = k.split("|");
+  return { rumah, bulan, ...v };
+}).sort((a, b) => RUMAH.indexOf(a.rumah) - RUMAH.indexOf(b.rumah));
+function sisaKas(d, sampaiBulan) {
+  const ikut = x => bulanDari(x.tanggal) >= d.mulai && bulanDari(x.tanggal) <= sampaiBulan;
+  const jumlah = daftar => daftar.filter(ikut).reduce((s, x) => s + x.jumlah, 0);
+  return d.kasAwal + jumlah(Object.values(d.bayar)) - jumlah(d.keluar);
+}
+const belumBayar = (d, bulan) => RUMAH.filter(r => !d.bayar[r + "|" + bulan]);
+const keluarBulan = (d, bulan) => d.keluar.filter(k => bulanDari(k.tanggal) === bulan)
+  .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+
+function buatLaporan(d, bulan, today) {
+  const total = daftar => daftar.reduce((s, x) => s + x.jumlah, 0);
+  const berjalan = bulan === bulanDari(today) && !hariPenghabisan(today);
+  const semua = daftarBayar(d);
+  const masuk = semua.filter(p => bulanDari(p.tanggal) === bulan);
+  const keluar = keluarBulan(d, bulan);
+  const belum = belumBayar(d, bulan);
+  const b = [];
+  b.push("*Laporan kas RT " + namaBulan(bulan) + "*", "");
+  b.push("Sisa kas akhir " + namaBulan(geser(bulan, -1)) + ": " + rupiah(sisaKas(d, geser(bulan, -1))), "");
+  b.push("*Uang masuk*");
+  for (const m of [...new Set(masuk.map(p => p.bulan))].sort()) {
+    const ini = masuk.filter(p => p.bulan === m);
+    const siapa = m === bulan ? ini.length + " rumah" : ini.map(p => p.rumah).join(", ");
+    b.push("Iuran " + namaBulan(m) + " (" + siapa + "): " + rupiah(total(ini)));
+  }
+  b.push("Jumlah masuk: " + rupiah(total(masuk)), "");
+  b.push("*Uang keluar*");
+  for (const k of keluar) b.push(k.untuk + ": " + rupiah(k.jumlah));
+  if (!keluar.length) b.push("Tidak ada pengeluaran.");
+  else b.push("Jumlah keluar: " + rupiah(total(keluar)));
+  b.push("");
+  b.push("*Sisa kas " + (berjalan ? "sampai " + ejaTanggal(today) : "akhir " + namaBulan(bulan)) + ": " + rupiah(sisaKas(d, bulan)) + "*", "");
+  if (belum.length) b.push("*Belum membayar iuran " + namaBulan(bulan) + " (" + belum.length + " rumah)*", belum.join(", "));
+  else b.push("Semua rumah sudah membayar iuran " + namaBulan(bulan) + ".");
+  const bulanLain = semua.filter(p => p.bulan === bulan && bulanDari(p.tanggal) !== bulan);
+  if (bulanLain.length) {
+    b.push("", "Iuran " + namaBulan(bulan) + " yang dibayar di bulan lain: " +
+      bulanLain.map(p => p.rumah + " (" + ejaTanggal(p.tanggal) + ")").join(", "));
+  }
+  return b.join("\n");
+}
+
+/* ---------- Penyimpanan ---------- */
+const tanggalSah = t => {
+  if (typeof t !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(t)) return false;
+  const [y, m, d] = t.split("-").map(Number), x = new Date(y, m - 1, d);
+  return x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d;
+};
+const bulanSah = b => typeof b === "string" && tanggalSah(b + "-01");
+const uangSah = n => Number.isSafeInteger(n) && n >= 0;
+function periksa(d) {
+  const objek = x => x && typeof x === "object" && !Array.isArray(x);
+  const sah = objek(d) && d.aplikasi === "iuran-rt" && d.versi === 1 &&
+    bulanSah(d.mulai) && uangSah(d.kasAwal) && uangSah(d.iuran) && d.iuran > 0 &&
+    objek(d.bayar) && Array.isArray(d.keluar) &&
+    Object.entries(d.bayar).every(([k, v]) => {
+      const [r, b, lebih] = k.split("|");
+      return RUMAH.includes(r) && bulanSah(b) && lebih === undefined && objek(v) &&
+        tanggalSah(v.tanggal) && uangSah(v.jumlah) && ["tunai", "transfer"].includes(v.cara);
+    }) &&
+    d.keluar.every(k => objek(k) && typeof k.id === "string" && tanggalSah(k.tanggal) && uangSah(k.jumlah) && typeof k.untuk === "string");
+  if (!sah) throw new Error("isi catatan tidak lengkap");
+  return d;
+}
+let data = null;
+let rusak = "";
+function muat() {
+  rusak = "";
+  data = null;
+  let teks;
+  try { teks = localStorage.getItem(KUNCI); }
+  catch { rusak = "Browser ini tidak mengizinkan penyimpanan catatan. Buka aplikasi ini dengan Microsoft Edge atau Google Chrome, bukan jendela penyamaran."; return; }
+  if (teks === null) return;
+  try { data = periksa(JSON.parse(teks)); }
+  catch { rusak = "Catatan yang tersimpan di browser ini rusak. Pulihkan dari file cadangan terakhir. Catatan yang rusak tidak dihapus."; }
+}
+function tulis(d) {
+  try { localStorage.setItem(KUNCI, JSON.stringify(d)); return true; }
+  catch {
+    muat(); gambar();
+    pesan("Catatan TIDAK tersimpan. Penyimpanan browser penuh atau dikunci. Simpan cadangan, lalu coba buka ulang aplikasinya.", true);
+    return false;
+  }
+}
+/* Membaca ulang dulu, supaya dua tab yang terbuka tidak saling menimpa. */
+function ubah(caraUbah) {
+  muat();
+  if (!data) { gambar(); return false; }
+  caraUbah(data);
+  data.berubah = (data.berubah || 0) + 1;
+  const berhasil = tulis(data);
+  if (berhasil) gambar();
+  return berhasil;
+}
+
+/* ---------- Tampilan ---------- */
+let layar = "iuran";
+let bulanIuran = bulanDari(hariIni());
+let bulanKas = bulanIuran;
+let dipilih = new Set();
+let hariTerakhir = hariIni();
+
+function unsur(tag, isi, sifat = {}) {
+  const e = document.createElement(tag);
+  if (isi !== undefined) e.textContent = isi;
+  for (const [k, v] of Object.entries(sifat)) e.setAttribute(k, v);
+  return e;
+}
+let jamPesan;
+function pesan(teks, lama) {
+  $("pesan").textContent = teks;
+  clearTimeout(jamPesan);
+  jamPesan = setTimeout(() => { $("pesan").textContent = ""; }, lama ? 20000 : 7000);
+}
+function tanya(judul, isi, ya, tidak, bahaya) {
+  $("dialogJudul").textContent = judul;
+  $("dialogIsi").textContent = isi;
+  $("dialogYa").textContent = ya;
+  $("dialogTidak").textContent = tidak;
+  $("dialogYa").className = "tombol " + (bahaya ? "hapus" : "utama");
+  return new Promise(selesai => {
+    const dlg = $("dialog");
+    dlg.returnValue = "";
+    $("dialogYa").onclick = () => dlg.close("ya");
+    $("dialogTidak").onclick = () => dlg.close("");
+    dlg.onclose = () => selesai(dlg.returnValue === "ya");
+    dlg.showModal();
+    $("dialogTidak").focus();
+  });
+}
+function isiPilihan(select, bulan, nilai) {
+  select.replaceChildren(...bulan.map(b => unsur("option", namaBulan(b), { value: b })));
+  select.value = nilai;
+}
+
+function gambar() {
+  const ada = data && !rusak;
+  $("menu").hidden = $("kasKepala").hidden = !ada;
+  const tampil = rusak ? "rusak" : !data ? "mulai" : layar;
+  for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== "layar-" + tampil;
+  $("ingat").hidden = true;
+  if (rusak) { $("rusakTeks").textContent = rusak; return; }
+  if (!data) return;
+
+  for (const t of $("menu").children) {
+    if (t.dataset.layar === layar) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
+  }
+  const today = hariIni(), bulanKini = bulanDari(today);
+  const kas = sisaKas(data, bulanKini);
+  $("kas").textContent = rupiah(kas);
+  $("kas").classList.toggle("minus", kas < 0);
+
+  for (const id of ["bayarTanggal", "keluarTanggal"]) {
+    $(id).max = today;
+    if (!$(id).value || (hariTerakhir !== today && $(id).value === hariTerakhir)) $(id).value = today;
+  }
+  hariTerakhir = today;
+
+  if (bulanKas < data.mulai) bulanKas = data.mulai;
+  if (bulanKas > bulanKini) bulanKas = bulanKini;
+  gambarBulan("iuran", deretBulan(geser(data.mulai, -12), geser(bulanKini, 12)), bulanIuran);
+  gambarBulan("keluar", deretBulan(data.mulai, bulanKini), bulanKas);
+  gambarBulan("laporan", deretBulan(data.mulai, bulanKini), bulanKas);
+
+  gambarIuran();
+  gambarKeluar();
+  $("teksLaporan").value = buatLaporan(data, bulanKas, today);
+  $("laporanCatatan").textContent = bulanKas === bulanKini && !hariPenghabisan(today)
+    ? "Bulan " + namaBulan(bulanKas) + " belum selesai. Laporan ini berisi catatan sampai hari ini."
+    : "";
+  gambarCadangan(today);
+}
+
+function gambarBulan(nama, bulan, nilai) {
+  const w = document.querySelector("[data-pilih-bulan=" + nama + "]");
+  if (!w.firstChild) {
+    const pindah = b => {
+      if (nama === "iuran") { bulanIuran = b; dipilih.clear(); $("bayarGalat").textContent = ""; } else bulanKas = b;
+      gambar();
+    };
+    const mundur = unsur("button", "Sebelumnya", { type: "button", class: "tombol" });
+    const maju = unsur("button", "Berikutnya", { type: "button", class: "tombol" });
+    const s = unsur("select", undefined, { "aria-label": "Bulan" });
+    s.onchange = () => pindah(s.value);
+    mundur.onclick = () => pindah(geser(s.value, -1));
+    maju.onclick = () => pindah(geser(s.value, 1));
+    w.append(mundur, s, maju);
+  }
+  const [mundur, s, maju] = w.children;
+  isiPilihan(s, bulan, nilai);
+  mundur.disabled = nilai === bulan[0];
+  maju.disabled = nilai === bulan.at(-1);
+}
+
+function gambarIuran() {
+  const nama = namaBulan(bulanIuran);
+  const belum = belumBayar(data, bulanIuran);
+  for (const r of dipilih) if (!belum.includes(r)) dipilih.delete(r);
+  if (bulanIuran < data.mulai) {
+    $("belumJudul").textContent = "Iuran " + nama + ", sebelum aplikasi ini dipakai";
+    $("belumDaftar").textContent = "Siapa yang belum membayar bulan ini ada di buku tulis. Di sini cukup catat tunggakan yang baru dibayar.";
+  } else if (belum.length) {
+    $("belumJudul").textContent = belum.length + " rumah belum membayar iuran " + nama;
+    $("belumDaftar").textContent = belum.length === RUMAH.length ? "Belum ada pembayaran yang dicatat untuk bulan ini." : belum.join(", ");
+  } else {
+    $("belumJudul").textContent = "Semua rumah sudah membayar iuran " + nama;
+    $("belumDaftar").textContent = "";
+  }
+
+  const fokus = document.activeElement && document.activeElement.dataset.rumah;
+  $("denah").replaceChildren(...BLOK.map(bl => {
+    const baris = unsur("div", undefined, { class: "blok", role: "group", "aria-label": "Blok " + bl });
+    for (const n of NOMOR) {
+      const r = bl + n, p = data.bayar[r + "|" + bulanIuran];
+      const t = unsur("button", undefined, { type: "button", class: "rumah" + (p ? " lunas" : ""), "data-rumah": r });
+      const pilih = dipilih.has(r);
+      if (!p) t.setAttribute("aria-pressed", pilih);
+      t.append(unsur("b", r), unsur("small", p ? ejaSingkat(p.tanggal) + ", " + p.cara : pilih ? "dipilih" : "belum"));
+      baris.append(t);
+    }
+    return baris;
+  }));
+  if (fokus) document.querySelector("[data-rumah=" + fokus + "]").focus();
+  gambarFormBayar();
+}
+
+function gambarFormBayar() {
+  $("bayarJudul").textContent = "Catat pembayaran iuran " + namaBulan(bulanIuran);
+  const daftar = RUMAH.filter(r => dipilih.has(r));
+  $("bayarDipilih").textContent = daftar.length
+    ? daftar.join(", ") + " (" + daftar.length + " rumah, " + rupiah(daftar.length * data.iuran) + ")"
+    : "Belum ada rumah yang dipilih.";
+  const t = $("bayarTanggal").value;
+  $("bayarEja").textContent = !t ? "" : ejaHari(t) + (bulanDari(t) < data.mulai
+    ? ". Uang ini tidak menambah kas lagi, karena sudah termasuk di sisa kas akhir " + namaBulan(geser(data.mulai, -1)) + "."
+    : "");
+}
+
+function gambarEjaKeluar() {
+  const t = $("keluarTanggal").value;
+  $("keluarEja").textContent = t ? ejaHari(t) : "";
+}
+
+function gambarKeluar() {
+  gambarEjaKeluar();
+  const saran = new Map(["Sampah", "Lampu jalan", ...data.keluar.map(k => k.untuk)].map(s => [s.toLowerCase(), s]));
+  $("saranUntuk").replaceChildren(...[...saran.values()].map(s => unsur("option", undefined, { value: s })));
+  const daftar = keluarBulan(data, bulanKas);
+  if (!daftar.length) {
+    $("keluarDaftar").replaceChildren(unsur("p", "Belum ada pengeluaran yang dicatat di " + namaBulan(bulanKas) + ".", { style: "margin-top:16px" }));
+    return;
+  }
+  const tabel = unsur("table"), kepala = unsur("tr");
+  kepala.append(unsur("th", "Tanggal"), unsur("th", "Untuk"), unsur("th", "Jumlah", { class: "uang" }), unsur("td"));
+  const thead = unsur("thead"), tbody = unsur("tbody"), tfoot = unsur("tfoot");
+  thead.append(kepala);
+  for (const k of daftar) {
+    const tr = unsur("tr"), aksi = unsur("td", undefined, { class: "uang" });
+    const hapus = unsur("button", "Hapus", { type: "button", class: "tombol kecil hapus", "aria-label": "Hapus " + k.untuk });
+    hapus.onclick = () => hapusKeluar(k);
+    aksi.append(hapus);
+    tr.append(unsur("td", ejaTanggal(k.tanggal)), unsur("td", k.untuk), unsur("td", rupiah(k.jumlah), { class: "uang" }), aksi);
+    tbody.append(tr);
+  }
+  const jumlah = unsur("tr");
+  jumlah.append(unsur("td", "Jumlah", { colspan: 2 }), unsur("td", rupiah(daftar.reduce((s, k) => s + k.jumlah, 0)), { class: "uang" }), unsur("td"));
+  tfoot.append(jumlah);
+  tabel.append(thead, tbody, tfoot);
+  $("keluarDaftar").replaceChildren(tabel);
+}
+
+function gambarCadangan(today) {
+  const c = data.cadangan;
+  $("cadanganTerakhir").textContent = c
+    ? "Cadangan terakhir: " + ejaTanggal(c) + (data.berubah ? ". Ada catatan yang berubah sesudah itu." : ".")
+    : "Belum pernah menyimpan cadangan.";
+  const [y, m, d] = (c || today).split("-").map(Number);
+  const [y2, m2, d2] = today.split("-").map(Number);
+  const umur = Math.round((new Date(y2, m2 - 1, d2) - new Date(y, m - 1, d)) / 864e5);
+  $("ingat").hidden = layar === "atur" || !data.berubah || !(c ? umur >= 7 : true);
+  $("ingatTeks").textContent = c ? "Cadangan terakhir sudah " + umur + " hari yang lalu." : "Catatan ini belum punya cadangan.";
+}
+
+/* ---------- Tindakan ---------- */
+$("menu").onclick = e => {
+  const t = e.target.closest("[data-layar]");
+  if (!t) return;
+  layar = t.dataset.layar;
+  if (layar === "atur") isiFormAtur();
+  gambar();
+};
+
+$("denah").onclick = async e => {
+  const t = e.target.closest("[data-rumah]");
+  if (!t) return;
+  const r = t.dataset.rumah, bulan = bulanIuran, kunci = r + "|" + bulan, p = data.bayar[kunci];
+  if (!p) {
+    if (dipilih.has(r)) dipilih.delete(r); else dipilih.add(r);
+    $("bayarGalat").textContent = "";
+    gambarIuran();
+    return;
+  }
+  const hapus = await tanya("Rumah " + r + ", iuran " + namaBulan(bulan),
+    rupiah(p.jumlah) + ", diterima " + ejaTanggal(p.tanggal) + ", " + p.cara + ".\nKalau salah, hapus catatan ini lalu catat lagi.",
+    "Hapus catatan ini", "Tutup", true);
+  if (hapus && ubah(d => { delete d.bayar[kunci]; })) pesan("Pembayaran " + r + " untuk " + namaBulan(bulan) + " dihapus.");
+};
+
+$("bayarTanggal").oninput = gambarFormBayar;
+$("keluarTanggal").oninput = gambarEjaKeluar;
+
+$("formBayar").onsubmit = e => {
+  e.preventDefault();
+  const tanggal = $("bayarTanggal").value;
+  const cara = (document.querySelector("[name=cara]:checked") || {}).value;
+  const salah = !dipilih.size ? "Klik dulu rumah yang membayar."
+    : !tanggalSah(tanggal) ? "Isi tanggal uang diterima dengan lengkap."
+    : tanggal > hariIni() ? "Tanggalnya belum terjadi. Periksa tanggal uang diterima."
+    : !cara ? "Pilih tunai atau transfer." : "";
+  $("bayarGalat").textContent = salah;
+  if (salah) return;
+  const bulan = bulanIuran, daftar = RUMAH.filter(r => dipilih.has(r));
+  let baru = [];
+  const berhasil = ubah(d => {
+    baru = daftar.filter(r => !d.bayar[r + "|" + bulan]);
+    for (const r of baru) d.bayar[r + "|" + bulan] = { tanggal, cara, jumlah: d.iuran };
+  });
+  if (!berhasil) return;
+  dipilih.clear();
+  gambarIuran();
+  pesan("Tersimpan: " + (baru.length > 5 ? baru.length + " rumah" : baru.join(", ")) + " membayar iuran " + namaBulan(bulan) + ".");
+};
+
+$("formKeluar").onsubmit = async e => {
+  e.preventDefault();
+  const tanggal = $("keluarTanggal").value;
+  const untuk = $("keluarUntuk").value.trim().replace(/\s+/g, " ");
+  const jumlah = bacaUang($("keluarJumlah").value);
+  const salah = !tanggalSah(tanggal) ? "Isi tanggal uang keluar dengan lengkap."
+    : tanggal > hariIni() ? "Tanggalnya belum terjadi. Periksa tanggal uang keluar."
+    : bulanDari(tanggal) < data.mulai ? "Pengeluaran sebelum " + namaBulan(data.mulai) + " sudah termasuk di sisa kas awal, jadi tidak perlu dicatat."
+    : !untuk ? "Tulis uangnya untuk apa, misalnya Sampah."
+    : !jumlah ? "Isi jumlahnya, misalnya 150.000." : "";
+  $("keluarGalat").textContent = salah;
+  if (salah) return;
+  const kas = sisaKas(data, bulanDari(hariIni()));
+  if (jumlah > kas && !await tanya("Lebih besar dari sisa kas",
+    untuk + " " + rupiah(jumlah) + ", padahal sisa kas " + rupiah(kas) + ". Apakah jumlahnya sudah benar?", "Ya, simpan", "Periksa lagi")) return;
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  if (!ubah(d => { d.keluar.push({ id, tanggal, untuk, jumlah }); })) return;
+  $("keluarUntuk").value = $("keluarJumlah").value = "";
+  bulanKas = bulanDari(tanggal);
+  gambar();
+  pesan("Tersimpan: " + untuk + " " + rupiah(jumlah) + ".");
+};
+
+async function hapusKeluar(k) {
+  if (!await tanya("Hapus pengeluaran ini?", k.untuk + " " + rupiah(k.jumlah) + ", " + ejaTanggal(k.tanggal) + ".", "Hapus", "Batal", true)) return;
+  if (ubah(d => { d.keluar = d.keluar.filter(x => x.id !== k.id); })) pesan("Pengeluaran " + k.untuk + " dihapus.");
+}
+
+$("salin").onclick = async () => {
+  const kotak = $("teksLaporan");
+  let berhasil = false;
+  try { await navigator.clipboard.writeText(kotak.value); berhasil = true; }
+  catch { kotak.focus(); kotak.select(); berhasil = document.execCommand("copy"); }
+  pesan(berhasil ? "Laporan disalin. Buka grup WhatsApp di laptop, klik kotak pesan, lalu tekan Ctrl+V."
+    : "Laporan belum tersalin. Klik kotak laporan, tekan Ctrl+A lalu Ctrl+C.", true);
+};
+
+/* Mengetik 800000 langsung tampil 800.000. */
+document.addEventListener("input", e => {
+  const el = e.target;
+  if (!el.matches("[data-uang]")) return;
+  const digitKanan = el.value.slice(el.selectionStart).replace(/\D/g, "").length;
+  const n = bacaUang(el.value);
+  el.value = n === null ? "" : rapi(n);
+  let i = el.value.length;
+  for (let sisa = digitKanan; sisa > 0 && i > 0; i--) if (/\d/.test(el.value[i - 1])) sisa--;
+  el.setSelectionRange(i, i);
+});
+
+const labelKas = b => "Sisa kas akhir " + namaBulan(geser(b, -1)) + " (rupiah)";
+$("mulaiBulan").onchange = () => { $("mulaiLabelKas").textContent = labelKas($("mulaiBulan").value); };
+$("aturBulan").onchange = () => { $("aturLabelKas").textContent = labelKas($("aturBulan").value); };
+
+$("formMulai").onsubmit = e => {
+  e.preventDefault();
+  const kasAwal = bacaUang($("mulaiKas").value);
+  if (kasAwal === null) { $("mulaiGalat").textContent = "Isi sisa kasnya. Kalau kas kosong, isi 0."; return; }
+  muat();
+  if (!data && !rusak) {
+    const baru = { aplikasi: "iuran-rt", versi: 1, mulai: $("mulaiBulan").value, kasAwal, iuran: 50000, bayar: {}, keluar: [], berubah: 0, cadangan: null };
+    if (!tulis(baru)) return;
+    data = baru;
+  }
+  bulanIuran = bulanKas = data.mulai;
+  gambar();
+};
+
+function isiFormAtur() {
+  const kini = bulanDari(hariIni());
+  const awal = [geser(kini, -24), data.mulai].sort()[0];
+  isiPilihan($("aturBulan"), deretBulan(awal, kini), data.mulai);
+  $("aturLabelKas").textContent = labelKas(data.mulai);
+  $("aturKas").value = rapi(data.kasAwal);
+  $("aturIuran").value = rapi(data.iuran);
+  $("aturGalat").textContent = "";
+}
+$("formAtur").onsubmit = e => {
+  e.preventDefault();
+  const kasAwal = bacaUang($("aturKas").value), iuran = bacaUang($("aturIuran").value), mulai = $("aturBulan").value;
+  const salah = kasAwal === null ? "Isi sisa kasnya. Kalau kas kosong, isi 0." : !iuran ? "Isi iuran per rumah." : "";
+  $("aturGalat").textContent = salah;
+  if (salah) return;
+  if (ubah(d => { Object.assign(d, { kasAwal, iuran, mulai }); })) pesan("Pengaturan disimpan. Sisa kas sekarang " + $("kas").textContent + ".");
+};
+
+function cadangkan() {
+  muat();
+  if (!data) { gambar(); return; }
+  const today = hariIni();
+  data.cadangan = today;
+  data.berubah = 0;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+  const a = unsur("a", undefined, { href: url, download: "cadangan-iuran-rt-" + today + ".json" });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  if (!tulis(data)) return;
+  gambar();
+  pesan("File cadangan-iuran-rt-" + today + " disimpan di folder Downloads (Unduhan).", true);
+}
+$("fileCadangan").onchange = async () => {
+  const file = $("fileCadangan").files[0];
+  $("fileCadangan").value = "";
+  if (!file) return;
+  let baru;
+  try { baru = periksa(JSON.parse(await file.text())); }
+  catch { pesan("File itu bukan cadangan Iuran RT, atau isinya rusak. Catatan sekarang tidak berubah.", true); return; }
+  muat();
+  const ringkas = d => Object.keys(d.bayar).length + " pembayaran, " + d.keluar.length + " pengeluaran, sisa kas " + rupiah(sisaKas(d, bulanDari(hariIni())));
+  const isi = "Isi cadangan: " + ringkas(baru) + "." + (data ? "\nCatatan sekarang: " + ringkas(data) + ".\nCatatan sekarang akan diganti seluruhnya oleh isi cadangan." : "");
+  if (!await tanya("Pulihkan dari cadangan ini?", isi, "Pulihkan", "Batal", !!data)) return;
+  if (rusak) { try { localStorage.setItem(KUNCI + "-rusak", localStorage.getItem(KUNCI)); } catch { /* pemulihan tetap dilanjutkan */ } }
+  if (!tulis(baru)) return;
+  muat();
+  dipilih.clear();
+  layar = "iuran";
+  gambar();
+  pesan("Catatan dipulihkan dari cadangan.");
+};
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-cadangkan]")) cadangkan();
+  if (e.target.closest("[data-pulihkan]")) $("fileCadangan").click();
+});
+
+window.addEventListener("storage", e => { if (e.key === KUNCI || e.key === null) { muat(); gambar(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && hariTerakhir !== hariIni()) gambar(); });
+
+const kini = bulanDari(hariIni());
+isiPilihan($("mulaiBulan"), deretBulan(geser(kini, -24), kini), kini);
+$("mulaiLabelKas").textContent = labelKas(kini);
+muat();
+gambar();
+</script>
+</body>
+</html>
