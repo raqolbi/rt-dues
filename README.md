@@ -16,7 +16,7 @@ An app that keeps the monthly dues of a neighbourhood: 40 houses, 50,000 rupiah 
 | `percakapan/` | the requests, word for word, and the answers, shortened |
 | `tes/` | the tests |
 
-Each part of the series that changed something has a tag, `part-03` to `part-17`.
+Each part of the series that changed something has a tag, `part-03` to `part-19`.
 
 ## Tests
 

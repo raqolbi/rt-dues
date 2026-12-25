@@ -62,11 +62,11 @@
   .denah { display: grid; gap: 8px; margin: 10px 0 16px; }
   .blok { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; }
   .rumah {
-    min-height: 56px; padding: 2px; border-radius: 4px; border: 2px solid var(--garis);
-    background: var(--putih); cursor: pointer; text-align: center; line-height: 1.25;
+    min-height: 72px; padding: 2px 0; border-radius: 4px; border: 2px solid var(--garis);
+    background: var(--putih); cursor: pointer; text-align: center; line-height: 1.15;
   }
   .rumah b { display: block; font: 600 22px/1.2 var(--angka); }
-  .rumah small { font-size: 13px; }
+  .rumah small { display: block; font-size: 17px; }
   .rumah:hover { border-color: var(--tinta); }
   .rumah.lunas { background: var(--lunas); border-color: var(--lunas); color: #fff; }
   .rumah.kosong { background: transparent; border-style: dashed; color: var(--redup); cursor: default; }
@@ -108,6 +108,25 @@
   dialog { border: 0; border-radius: 6px; padding: 24px; width: min(460px, calc(100% - 32px)); color: var(--tinta); }
   dialog::backdrop { background: rgb(10 30 24 / .55); }
   dialog p { margin: 10px 0 20px; white-space: pre-line; overflow-wrap: anywhere; }
+  .simpan { display: contents; }
+  .simpan .galat { order: 1; flex-basis: 100%; margin-top: 0; }
+  /* Laptop: formulir di samping kotak rumah, memakai ruang kosong di kanan.
+     Cara membayar dan tombol simpan menempel di dalam layar, juga kalau isian di atasnya panjang. */
+  @media (min-width: 1080px) {
+    #layar-iuran { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 16px; align-items: start; margin-right: calc(-1 * clamp(0px, 50vw - 542px, 280px)); }
+    #layar-iuran .bulan, #layar-iuran .belum { margin-bottom: 8px; }
+    #layar-iuran .denah { margin-top: 4px; }
+    #formBayar { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 0; }
+    #formBayar > *, #formBayar .eja { margin: 0; }
+    #formBayar h2 { font-size: 20px; }
+    #formBayar .baris { display: contents; }
+    #bayarLama, #bayarTanggal { width: 100%; }
+    #formBayar .cara label { flex: 1; padding: 0 10px; }
+    /* Ejaan hari tampil tepat di bawah tanggalnya. */
+    #formBayar .eja { order: 1; margin-top: -6px; min-height: 0; }
+    #formBayar .simpan { order: 2; display: grid; gap: 10px; position: sticky; bottom: 0; padding: 8px 0 14px; border-top: 1px solid var(--garis); background: var(--putih); }
+    #formBayar .simpan .galat { order: 0; }
+  }
   @media (max-width: 760px) {
     .lebar { padding-left: 14px; padding-right: 14px; }
     .blok { grid-template-columns: repeat(5, 1fr); }
@@ -166,13 +185,15 @@
   </section>
 
   <section id="layar-iuran" hidden>
-    <div class="bulan" data-pilih-bulan="iuran"></div>
-    <div class="belum">
-      <h2 id="belumJudul"></h2>
-      <p id="belumDaftar"></p>
+    <div>
+      <div class="bulan" data-pilih-bulan="iuran"></div>
+      <div class="belum">
+        <h2 id="belumJudul"></h2>
+        <p id="belumDaftar"></p>
+      </div>
+      <p class="redup">Klik rumah yang membayar, boleh beberapa sekaligus. Klik rumah hijau untuk melihat atau menghapus catatannya.</p>
+      <div class="denah" id="denah"></div>
     </div>
-    <p class="redup">Klik rumah yang membayar, boleh beberapa sekaligus. Klik rumah hijau untuk melihat atau menghapus catatannya.</p>
-    <div class="denah" id="denah"></div>
     <form novalidate class="formulir" id="formBayar">
       <h2 id="bayarJudul"></h2>
       <p id="bayarDipilih"></p>
@@ -180,16 +201,18 @@
       <div class="baris">
         <label class="isian"><span>Untuk berapa bulan</span><select id="bayarLama"></select></label>
         <label class="isian"><span>Tanggal uang diterima</span><input type="date" id="bayarTanggal"></label>
-        <fieldset><legend>Cara membayar</legend>
-          <div class="cara">
-            <label><input type="radio" name="cara" value="tunai"> Tunai</label>
-            <label><input type="radio" name="cara" value="transfer"> Transfer</label>
-          </div>
-        </fieldset>
-        <button class="tombol utama">Simpan pembayaran</button>
+        <div class="simpan">
+          <fieldset><legend>Cara membayar</legend>
+            <div class="cara">
+              <label><input type="radio" name="cara" value="tunai"> Tunai</label>
+              <label><input type="radio" name="cara" value="transfer"> Transfer</label>
+            </div>
+          </fieldset>
+          <p class="galat" role="alert" id="bayarGalat"></p>
+          <button class="tombol utama">Simpan pembayaran</button>
+        </div>
       </div>
       <p class="eja redup" id="bayarEja"></p>
-      <p class="galat" role="alert" id="bayarGalat"></p>
     </form>
   </section>
 
@@ -871,7 +894,7 @@ function gambarIuran() {
       const t = unsur("button", undefined, { type: "button", class: "rumah" + (p ? " lunas" : kosong ? " kosong" : ""), "data-rumah": r });
       const pilih = dipilih.has(r);
       if (kosong) t.disabled = true; else if (!p) t.setAttribute("aria-pressed", pilih);
-      t.append(unsur("b", r), unsur("small", p ? ejaSingkat(p.tanggal) + ", " + p.cara : kosong ? "kosong" : pilih ? "dipilih" : "belum"));
+      t.append(unsur("b", r), ...(p ? [ejaSingkat(p.tanggal), p.cara] : [kosong ? "kosong" : pilih ? "dipilih" : "belum"]).map(x => unsur("small", x)));
       baris.append(t);
     }
     return baris;

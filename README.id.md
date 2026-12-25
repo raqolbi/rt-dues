@@ -16,7 +16,7 @@ Aplikasi yang mencatat iuran bulanan sebuah RT: 40 rumah, 50.000 rupiah sebulan,
 | `percakapan/` | permintaannya kata demi kata, dan jawabannya yang dipendekkan |
 | `tes/` | tesnya |
 
-Setiap bagian seri yang mengubah sesuatu punya tag, `part-03` sampai `part-17`.
+Setiap bagian seri yang mengubah sesuatu punya tag, `part-03` sampai `part-19`.
 
 ## Tes
 
