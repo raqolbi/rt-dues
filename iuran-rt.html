@@ -621,6 +621,13 @@ $("formBayar").onsubmit = e => {
   pesan("Tersimpan: " + (baru.length > 5 ? baru.length + " rumah" : baru.join(", ")) + " membayar iuran " + namaBulan(bulan) + ".");
 };
 
+/* Orang sering menulis 150 untuk maksud 150.000, jadi jumlah di bawah Rp1.000 ditanyakan dulu. */
+async function jumlahBenar(nama, n) {
+  return n === 0 || n >= 1000 || tanya("Jumlahnya di bawah Rp1.000",
+    nama + " tertulis " + rupiah(n) + ". Apakah memang " + rupiah(n) + ", bukan " + rupiah(n * 1000) + "?",
+    "Ya, memang " + rupiah(n), "Periksa lagi");
+}
+
 $("formKeluar").onsubmit = async e => {
   e.preventDefault();
   const tanggal = $("keluarTanggal").value;
@@ -634,6 +641,7 @@ $("formKeluar").onsubmit = async e => {
     : !jumlah ? "Isi jumlahnya, misalnya 150.000." : "";
   $("keluarGalat").textContent = salah;
   if (salah) return;
+  if (!await jumlahBenar(untuk, jumlah)) return;
   const kas = sisaKas(data, bulanDari(hariIni()));
   if (jumlah > kas && !await tanya("Lebih besar dari sisa kas",
     untuk + " " + rupiah(jumlah) + ", padahal sisa kas " + rupiah(kas) + ". Apakah jumlahnya sudah benar?", "Ya, simpan", "Periksa lagi")) return;
@@ -675,11 +683,13 @@ const labelKas = b => "Sisa kas akhir " + namaBulan(geser(b, -1)) + " (rupiah)";
 $("mulaiBulan").onchange = () => { $("mulaiLabelKas").textContent = labelKas($("mulaiBulan").value); };
 $("aturBulan").onchange = () => { $("aturLabelKas").textContent = labelKas($("aturBulan").value); };
 
-$("formMulai").onsubmit = e => {
+$("formMulai").onsubmit = async e => {
   e.preventDefault();
   const kasAwal = bacaUang($("mulaiKas").value);
   if (Number.isNaN(kasAwal)) { $("mulaiGalat").textContent = UANG_TIDAK_JELAS; return; }
   if (kasAwal === null) { $("mulaiGalat").textContent = "Isi sisa kasnya. Kalau kas kosong, isi 0."; return; }
+  $("mulaiGalat").textContent = "";
+  if (!await jumlahBenar("Sisa kas awal", kasAwal)) return;
   muat();
   if (!data && !rusak) {
     const baru = { aplikasi: "iuran-rt", versi: 1, mulai: $("mulaiBulan").value, kasAwal, iuran: 50000, bayar: {}, keluar: [], berubah: 0, cadangan: null };
@@ -699,13 +709,15 @@ function isiFormAtur() {
   $("aturIuran").value = rapi(data.iuran);
   $("aturGalat").textContent = "";
 }
-$("formAtur").onsubmit = e => {
+$("formAtur").onsubmit = async e => {
   e.preventDefault();
   const kasAwal = bacaUang($("aturKas").value), iuran = bacaUang($("aturIuran").value), mulai = $("aturBulan").value;
   const salah = Number.isNaN(kasAwal) || Number.isNaN(iuran) ? UANG_TIDAK_JELAS
     : kasAwal === null ? "Isi sisa kasnya. Kalau kas kosong, isi 0." : !iuran ? "Isi iuran per rumah." : "";
   $("aturGalat").textContent = salah;
   if (salah) return;
+  if (kasAwal !== data.kasAwal && !await jumlahBenar("Sisa kas awal", kasAwal)) return;
+  if (iuran !== data.iuran && !await jumlahBenar("Iuran per rumah", iuran)) return;
   if (ubah(d => { Object.assign(d, { kasAwal, iuran, mulai }); })) pesan("Pengaturan disimpan. Sisa kas sekarang " + $("kas").textContent + ".");
 };
 
